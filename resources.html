@@ -1,0 +1,223 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>开发工具与学习资料链接</title>
+  <link rel="stylesheet" href="assets/styles.css?v=20260710b">
+</head>
+<body>
+  <div class="layout">
+    <header class="site-header">
+      <p class="eyebrow">Tools & Resources</p>
+      <h1>开发工具安装手册与 agri_server_app 学习链接</h1>
+      <p class="lead">
+        入职人员先把 Git、Cursor、Codex 和 Flutter 开发环境跑通，再按项目资料顺序学习。所有外部链接优先使用官网或官方文档入口。
+      </p>
+    </header>
+
+    <nav class="top-nav">
+      <a href="index.html">学习地图</a>
+      <a href="architecture.html">项目架构</a>
+      <a href="water-pile.html">出水桩业务</a>
+      <a href="dotter.html">打点器业务</a>
+      <a href="release.html">发布上架</a>
+      <a href="resources.html">工具与链接</a>
+      <span class="spacer"></span>
+      <button type="button" data-print>打印 / PDF</button>
+    </nav>
+
+    <section class="panel">
+      <div class="section-head">
+        <div>
+          <h2>开发工具</h2>
+          <p>这些工具是日常开发、提交、AI 协作和代码审查的基础。</p>
+        </div>
+        <span class="badge blue">Git / Cursor / Codex / Skills</span>
+      </div>
+      <table>
+        <tr><th>工具</th><th>安装和基础手册</th><th>需要掌握</th></tr>
+        <tr>
+          <td>Git</td>
+          <td>
+            <a href="https://git-scm.com/downloads" target="_blank" rel="noreferrer">Git Downloads</a>；
+            <a href="https://git-scm.com/book/en/v2/Getting-Started-Installing-Git" target="_blank" rel="noreferrer">Installing Git</a>；
+            <a href="https://git-scm.com/book/en/v2" target="_blank" rel="noreferrer">Pro Git Book</a>
+          </td>
+          <td>clone、branch、status、diff、add、commit、pull、push、rebase/merge 基础、冲突处理、不要覆盖他人改动。</td>
+        </tr>
+        <tr>
+          <td>Cursor</td>
+          <td>
+            <a href="https://cursor.com/downloads" target="_blank" rel="noreferrer">Cursor Downloads</a>；
+            <a href="https://docs.cursor.com" target="_blank" rel="noreferrer">Cursor Docs</a>；
+            <a href="https://docs.cursor.com/get-started/welcome" target="_blank" rel="noreferrer">Getting Started</a>
+          </td>
+          <td>打开仓库、全局搜索、查看 Git diff、AI 问答、只让 AI 改目标文件、review AI 输出。</td>
+        </tr>
+        <tr>
+          <td>Codex</td>
+          <td>
+            <a href="https://openai.com/codex/" target="_blank" rel="noreferrer">OpenAI Codex</a>；
+            <a href="https://developers.openai.com/codex/" target="_blank" rel="noreferrer">Codex developer docs</a>；
+            <a href="https://learn.chatgpt.com/docs/codex/cli" target="_blank" rel="noreferrer">Codex CLI docs</a>；
+            <a href="https://github.com/openai/codex" target="_blank" rel="noreferrer">OpenAI Codex CLI</a>
+          </td>
+          <td>明确目标项目、先读代码再改、保留用户改动、给出验证命令、让 Codex 做分析、实现、review 和文档维护。</td>
+        </tr>
+        <tr>
+          <td>Codex Skills</td>
+          <td>
+            <a href="https://learn.chatgpt.com/docs/build-skills" target="_blank" rel="noreferrer">Build skills</a>；
+            <a href="https://learn.chatgpt.com/docs/build-plugins" target="_blank" rel="noreferrer">Build plugins</a>；
+            <a href="https://learn.chatgpt.com/docs/agent-configuration/agents-md" target="_blank" rel="noreferrer">AGENTS.md</a>
+          </td>
+          <td>用 <code>$skill-name</code> 显式触发；也可以让 Codex 按任务自动匹配。修改或新增 skill 后，先看 <code>SKILL.md</code> 的触发条件和检查步骤。</td>
+        </tr>
+      </table>
+      <div class="note green-note">
+        <b>AI 使用原则：</b>不要让 AI 一上来直接大改。先要求它输出入口页面、影响文件、风险点、最小实现方案和回归检查点。
+      </div>
+    </section>
+
+    <section class="panel">
+      <div class="section-head">
+        <div>
+          <h2>AI 工具与 Codex Skills 操作手册</h2>
+          <p>Skill 是给 AI 代理复用的任务手册。遇到固定流程时，优先让 Codex 调用合适的 skill，而不是每次重新口述流程。</p>
+        </div>
+        <span class="badge cyan">AI Workflow</span>
+      </div>
+      <table>
+        <tr><th>项目</th><th>链接或命令</th><th>操作要求</th></tr>
+        <tr>
+          <td>查看本机已安装 skills</td>
+          <td>
+            <code>find ~/.codex/skills -path '*/SKILL.md' -maxdepth 5 -print</code><br>
+            <code>find ~/.codex/plugins/cache -path '*/skills/*/SKILL.md' -print</code>
+          </td>
+          <td>先确认是用户级 skill、系统 skill，还是插件带来的 skill。不要直接改插件缓存中的 skill，除非明确是在调试插件。</td>
+        </tr>
+        <tr>
+          <td>使用 Codex skill</td>
+          <td>
+            <a href="https://learn.chatgpt.com/docs/build-skills#how-codex-uses-skills" target="_blank" rel="noreferrer">How Codex uses skills</a>
+          </td>
+          <td>可在提示词里写 <code>$skill-name</code> 显式调用；CLI/IDE 里可用 <code>/skills</code> 或输入 <code>$</code> 选择。自然语言任务也可能按 <code>description</code> 自动触发。</td>
+        </tr>
+        <tr>
+          <td>创建或安装 skill</td>
+          <td>
+            <a href="https://learn.chatgpt.com/docs/build-skills#create-a-skill" target="_blank" rel="noreferrer">Create a skill</a>；
+            <a href="https://learn.chatgpt.com/docs/build-skills#install-curated-skills-for-local-use" target="_blank" rel="noreferrer">Install curated skills</a>
+          </td>
+          <td>创建用 <code>$skill-creator</code>；安装公共 skill 用 <code>$skill-installer</code>。团队复用前，确认触发范围、是否需要脚本、是否适合放进插件。</td>
+        </tr>
+        <tr>
+          <td>Flutter / Dart Agent Skills</td>
+          <td>
+            <a href="https://docs.flutter.dev/ai/agent-skills" target="_blank" rel="noreferrer">Agent skills for Flutter and Dart</a><br>
+            <code>npx skills add flutter/skills --skill '*' --agent universal</code><br>
+            <code>npx skills add dart-lang/skills --skill '*' --agent universal</code>
+          </td>
+          <td>当前本机 Codex skill 清单里未检测到独立 <code>flutter</code> skill。若要给 <code>agri_server_app</code> 增加 Flutter/Dart 官方 Agent Skills，应在项目根目录安装到 <code>.agents/skills</code>，并先 review 下载内容。</td>
+        </tr>
+        <tr>
+          <td>Dart / Flutter MCP</td>
+          <td>
+            <a href="https://docs.flutter.dev/ai/mcp-server" target="_blank" rel="noreferrer">Dart and Flutter MCP server</a><br>
+            <code>dart mcp-server</code>
+          </td>
+          <td>用于让 AI 工具读取 Dart/Flutter 符号、分析错误、查 pub.dev、管理依赖、跑测试。接入 Cursor 时按官方 Cursor 小节配置 MCP。</td>
+        </tr>
+      </table>
+      <div class="path-list">
+        <div class="path-item"><b>本机系统 skills</b><span><code>imagegen</code>、<code>openai-docs</code>、<code>plugin-creator</code>、<code>skill-creator</code>、<code>skill-installer</code></span></div>
+        <div class="path-item"><b>本机项目 skills</b><span><code>agri-i18n</code>、<code>huace-backend-review</code>、<code>huace-backend-git-commit</code>、<code>huace-frontend-git-commit</code>、<code>multi-repo-demand-workflow</code>、<code>react-commit-review</code>、<code>vercel-react-best-practices</code>、<code>ui-ux-pro-max</code></span></div>
+        <div class="path-item"><b>插件 skills</b><span><code>superpowers</code> 系列、<code>figma</code> 系列、<code>frontend-app-builder</code>、<code>frontend-testing-debugging</code>、<code>control-in-app-browser</code>、<code>control-chrome</code>、<code>computer-use</code>、<code>visualize</code>、<code>documents</code>、<code>spreadsheets</code>、<code>presentations</code>、<code>pdf</code></span></div>
+      </div>
+    </section>
+
+    <section class="panel">
+      <div class="section-head">
+        <div>
+          <h2>Flutter、Dart 与项目技术学习链接</h2>
+          <p>先学项目实际使用到的部分，不要一开始泛读所有框架文档。</p>
+        </div>
+        <span class="badge teal">技术栈</span>
+      </div>
+      <table>
+        <tr><th>主题</th><th>官方链接</th><th>对应项目入口</th></tr>
+        <tr><td>Flutter 安装</td><td><a href="https://docs.flutter.dev/install" target="_blank" rel="noreferrer">Flutter install</a>；<a href="https://docs.flutter.dev/get-started/install/macos/mobile-ios" target="_blank" rel="noreferrer">macOS iOS setup</a>；<a href="https://docs.flutter.dev/get-started/install/macos/mobile-android" target="_blank" rel="noreferrer">macOS Android setup</a>；<a href="https://docs.flutter.dev/reference/flutter-cli" target="_blank" rel="noreferrer">Flutter CLI</a></td><td><code>README.md</code>：项目要求 Flutter 3.38.0。</td></tr>
+        <tr><td>Flutter 开发工具</td><td><a href="https://docs.flutter.dev/tools/vs-code" target="_blank" rel="noreferrer">VS Code / Flutter extension</a>；<a href="https://docs.flutter.dev/tools/devtools" target="_blank" rel="noreferrer">Flutter DevTools</a></td><td>调试 Widget 树、网络、性能、日志；Cursor 基于 VS Code 生态，Flutter 插件和命令同样要熟悉。</td></tr>
+        <tr><td>Dart 语言</td><td><a href="https://dart.dev/language" target="_blank" rel="noreferrer">Dart language</a>；<a href="https://dart.dev/tools/dart-format" target="_blank" rel="noreferrer">dart format</a>；<a href="https://dart.dev/tools/dart-analyze" target="_blank" rel="noreferrer">dart analyze</a></td><td>所有 <code>lib/**/*.dart</code>。</td></tr>
+        <tr><td>GetX</td><td><a href="https://pub.dev/packages/get" target="_blank" rel="noreferrer">get package</a></td><td><code>AppPages</code>、Controller、Binding、<code>Obx</code>。</td></tr>
+        <tr><td>Dio</td><td><a href="https://pub.dev/packages/dio" target="_blank" rel="noreferrer">dio package</a></td><td><code>lib/app/http/app_http.dart</code>、<code>app_interceptor.dart</code>。</td></tr>
+        <tr><td>json_serializable</td><td><a href="https://pub.dev/packages/json_serializable" target="_blank" rel="noreferrer">json_serializable package</a>；<a href="https://pub.dev/packages/build_runner" target="_blank" rel="noreferrer">build_runner package</a></td><td><code>lib/app/classes/*.dart</code>、<code>*.g.dart</code>。</td></tr>
+        <tr><td>Flutter AI</td><td><a href="https://docs.flutter.dev/ai" target="_blank" rel="noreferrer">Flutter &amp; AI</a>；<a href="https://docs.flutter.dev/ai/agent-skills" target="_blank" rel="noreferrer">Agent skills for Flutter and Dart</a>；<a href="https://docs.flutter.dev/ai/mcp-server" target="_blank" rel="noreferrer">Dart and Flutter MCP server</a></td><td>给 AI 工具补充 Flutter/Dart 专项能力；用于布局、路由、JSON 序列化、分析错误、依赖和测试。</td></tr>
+        <tr><td>Flutter 发布</td><td><a href="https://docs.flutter.dev/deployment/android" target="_blank" rel="noreferrer">Deploy to Android</a>；<a href="https://docs.flutter.dev/deployment/ios" target="_blank" rel="noreferrer">Deploy to iOS</a>；<a href="https://docs.flutter.dev/deployment/flavors" target="_blank" rel="noreferrer">Flutter flavors</a></td><td><code>android/app/build.gradle</code>、<code>ios/Runner.xcodeproj</code>。</td></tr>
+      </table>
+    </section>
+
+    <section class="panel">
+      <div class="section-head">
+        <div>
+          <h2>agri_server_app 本地学习资料</h2>
+          <p>这些资料已经在项目中存在，本手册只做入口整合和学习顺序安排。</p>
+        </div>
+        <span class="badge green">项目资料</span>
+      </div>
+      <div class="path-list">
+        <div class="path-item"><b>项目 README</b><span><a href="../agri_server_app/README.md">../agri_server_app/README.md</a>：Flutter 版本、编码规范、Repository/Result 模式。</span></div>
+        <div class="path-item"><b>出水桩详版</b><span><a href="../agri_server_app/docs/%E6%96%B0%E4%BA%BA%E4%B8%8A%E6%89%8B%E8%B5%84%E6%96%99/%E5%87%BA%E6%B0%B4%E6%A1%A9%E6%A8%A1%E5%9D%97%E5%8A%9F%E8%83%BD%E5%88%86%E6%9E%90.html">agri_server_app/docs/入职上手资料/出水桩模块功能分析.html</a>：完整功能流程、接口、MQTT、状态字段。</span></div>
+        <div class="path-item"><b>iOS 打点器与 NTRIP</b><span><a href="../agri_server_app/docs/ios_dotter_and_ntrip.md">../agri_server_app/docs/ios_dotter_and_ntrip.md</a>：Apple/iOS 上打点器和基站实现说明。</span></div>
+        <div class="path-item"><b>AI 工作口令</b><span><a href="../agri_server_app/docs/ai_order.md">../agri_server_app/docs/ai_order.md</a>：需求分析、小改动、bug 排查、review 的提示词模板。</span></div>
+        <div class="path-item"><b>Xcode 调试</b><span><a href="../agri_server_app/XCODE_FLUTTER_SYNC.md">../agri_server_app/XCODE_FLUTTER_SYNC.md</a>：Xcode 和 Flutter attach 调试流程。</span></div>
+      </div>
+    </section>
+
+    <section class="panel">
+      <div class="section-head">
+        <div>
+          <h2>按主题的代码学习链接</h2>
+          <p>每天读代码时不要散读，按主题打开这些文件。</p>
+        </div>
+        <span class="badge violet">代码索引</span>
+      </div>
+      <table>
+        <tr><th>主题</th><th>路径</th><th>学习目标</th></tr>
+        <tr><td>启动流程</td><td><a href="../agri_server_app/lib/main.dart">lib/main.dart</a>、<a href="../agri_server_app/lib/app/service/config_service.dart">ConfigService</a></td><td>理解 APP_FLAVOR、隐私同意、Sentry、GetMaterialApp。</td></tr>
+        <tr><td>路由和模块</td><td><a href="../agri_server_app/lib/app/routes/app_pages.dart">app_pages.dart</a>、<a href="../agri_server_app/lib/app/routes/app_routes.dart">app_routes.dart</a></td><td>从页面入口追到 Binding 和 Controller。</td></tr>
+        <tr><td>网络层</td><td><a href="../agri_server_app/lib/app/http/app_http.dart">AppHttp</a>、<a href="../agri_server_app/lib/app/http/app_interceptor.dart">AppInterceptors</a>、<a href="../agri_server_app/lib/app/repository/result.dart">Result</a></td><td>理解请求头、错误处理、Ok/Error。</td></tr>
+        <tr><td>出水桩</td><td><a href="../agri_server_app/lib/app/modules/device/children/pile/controllers/water_pile_controller.dart">WaterPileController</a>、<a href="../agri_server_app/lib/app/repository/piles_repository.dart">PilesRepository</a></td><td>掌握当前田块、设备列表、MQTT、详情、开关阀。</td></tr>
+        <tr><td>出水桩关联 Repository</td><td><a href="../agri_server_app/lib/app/repository/group_repository.dart">GroupRepository</a>、<a href="../agri_server_app/lib/app/repository/auto_repository.dart">AutoRepository</a>、<a href="../agri_server_app/lib/app/repository/field_repository.dart">FieldRepository</a></td><td>轮灌组、自动轮灌、批量运维、阻塞弹窗。</td></tr>
+        <tr><td>打点器</td><td><a href="../agri_server_app/lib/app/controllers/dotter_bluetooth_controller.dart">DotterBlueToothController</a>、<a href="../agri_server_app/lib/app/controllers/ntrip_socket_controller.dart">NtripSocketController</a></td><td>蓝牙、NMEA、GGA、RTCM、固定解、差分。</td></tr>
+        <tr><td>发布配置</td><td><a href="../agri_server_app/android/app/build.gradle">android/app/build.gradle</a>、<a href="../agri_server_app/ios/Runner/Info.plist">ios/Runner/Info.plist</a></td><td>flavor、权限、iOS 隐私说明、构建差异。</td></tr>
+      </table>
+    </section>
+
+    <section class="panel">
+      <div class="section-head">
+        <div>
+          <h2>常用命令速查</h2>
+          <p>提交前优先跑项目已有命令；失败时先看错误，不要跳过。</p>
+        </div>
+        <span class="badge amber">Commands</span>
+      </div>
+      <table>
+        <tr><th>动作</th><th>命令</th><th>场景</th></tr>
+        <tr><td>安装依赖</td><td><code>flutter pub get</code></td><td>首次拉项目或依赖变更后。</td></tr>
+        <tr><td>生成 model</td><td><code>flutter pub run build_runner build --delete-conflicting-outputs</code></td><td>新增/修改 json_serializable 字段后。</td></tr>
+        <tr><td>静态检查</td><td><code>flutter analyze</code></td><td>提交前优先执行。</td></tr>
+        <tr><td>测试 APK</td><td><code>flutter build apk --release --flavor FarmMasterTest --dart-define=APP_FLAVOR=FarmMasterTest</code></td><td>构建测试 Android 包。</td></tr>
+        <tr><td>Google AAB</td><td><code>flutter build appbundle --release --flavor FarmMasterOS --dart-define=APP_FLAVOR=FarmMasterOS</code></td><td>构建海外 Google Play 包。</td></tr>
+        <tr><td>iOS IPA</td><td><code>flutter build ipa --release --flavor FarmMaster --dart-define=APP_FLAVOR=FarmMaster</code></td><td>构建 iOS 包，需签名权限。</td></tr>
+        <tr><td>重命名产物</td><td><code>scripts/rename_flutter_apk.sh &lt;Flavor&gt;</code> / <code>rename_flutter_aab.sh</code> / <code>rename_flutter_ipa.sh</code></td><td>按 <code>{flavor}_{version}_{build}</code> 命名产物。</td></tr>
+      </table>
+    </section>
+
+    <p class="footer">本页链接中的本地路径假设 TSB-LANDING 与 agri_server_app 为同级目录。若通过 HTTP 服务打开，部分本地源码链接可能无法访问，建议直接用浏览器打开本地 HTML 文件。</p>
+  </div>
+  <script src="assets/site.js"></script>
+</body>
+</html>

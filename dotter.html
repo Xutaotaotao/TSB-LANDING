@@ -1,0 +1,365 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>打点器业务开发手册</title>
+  <link rel="stylesheet" href="assets/styles.css?v=20260710b">
+</head>
+<body>
+  <div class="layout">
+    <header class="site-header">
+      <p class="eyebrow">Priority 2 · Smart Marker</p>
+      <h1>打点器业务开发手册：连接、差分、点线面采集</h1>
+      <p class="lead">
+        打点器相关业务包括智能打点器连接、NMEA 解析、NTRIP 差分、基站管理、地块边界、地标、导航线、AB 线、曲线和点位管理。入职首月需要能讲清数据流，第二个月再深入协议和异常排查。
+      </p>
+    </header>
+
+    <nav class="top-nav">
+      <a href="index.html">学习地图</a>
+      <a href="architecture.html">项目架构</a>
+      <a href="water-pile.html">出水桩业务</a>
+      <a href="dotter.html">打点器业务</a>
+      <a href="release.html">发布上架</a>
+      <a href="resources.html">工具与链接</a>
+      <span class="spacer"></span>
+      <button type="button" data-print>打印 / PDF</button>
+    </nav>
+
+    <section class="panel">
+      <div class="section-head">
+        <div>
+          <h2>业务边界</h2>
+          <p>“打点器相关”不是单个页面，而是一组围绕精准坐标采集的能力。</p>
+        </div>
+        <span class="badge teal">第二优先级</span>
+      </div>
+      <div class="grid cols-4">
+        <div class="card">
+          <h3>智能打点器</h3>
+          <p>扫描、连接、断开、忘记设备、固件升级、电量、版本、固定解状态。</p>
+        </div>
+        <div class="card">
+          <h3>差分和基站</h3>
+          <p>NTRIP Socket、基站列表、账号、GGA 上行、RTCM 下行、差分超时重连。</p>
+        </div>
+        <div class="card">
+          <h3>点线面采集</h3>
+          <p>田块边界、地标、导航线、AB 线、曲线、导航到点。</p>
+        </div>
+        <div class="card">
+          <h3>易挖宝打点</h3>
+          <p><code>dig</code> 模块负责点位列表、新增点和分享点。</p>
+        </div>
+      </div>
+    </section>
+
+    <section class="panel">
+      <div class="section-head">
+        <div>
+          <h2>业务对象关系</h2>
+          <p>打点器业务围绕“精准坐标”展开。坐标从硬件来，差分从基站来，最终落到田块、边界、地标、导航线、AB 线、曲线和点位。</p>
+        </div>
+        <span class="badge green">Domain Model</span>
+      </div>
+      <div class="diagram">
+        <div class="diagram-title">对象关系图</div>
+        <pre class="mermaid">
+flowchart LR
+  Device[智能打点器<br/>classic or BLE] --> Nmea[NMEA and CMD<br/>GGA GST GPNTR]
+  Nmea --> Position[固定解坐标<br/>position altitude accuracy]
+  Position --> Field[田块边界]
+  Position --> Landmark[地标]
+  Position --> Guideline[导航线 AB线 曲线]
+  Position --> DigPoint[易挖宝点位]
+  Position --> PileLocation[出水桩定位]
+  Station[基站 NTRIP] --> Rtcm[RTCM 差分]
+  Rtcm --> Device
+  Station --> Position
+        </pre>
+      </div>
+      <table>
+        <tr><th>对象</th><th>业务含义</th><th>关键状态或代码</th><th>风险点</th></tr>
+        <tr><td>打点器设备</td><td>通过 classic 或 BLE 连接，提供 NMEA、CMD、二进制报文。</td><td><code>DotterBlueToothController</code>、<code>DotterPickerDevice</code></td><td>权限、连接超时、缓存直连、平台差异。</td></tr>
+        <tr><td>固定解坐标</td><td>业务采集必须依赖固定解坐标，不只是设备已连接。</td><td><code>fixedState</code>、<code>position</code>、<code>getFixedPosition()</code></td><td>未固定解保存会导致业务数据不可信。</td></tr>
+        <tr><td>NTRIP 基站</td><td>提供 RTCM 差分数据，App 负责 GGA 上行和 RTCM 写回打点器。</td><td><code>NtripSocketController</code>、<code>BaseStation</code></td><td>账号、source、网络、基站无数据都会导致差分异常。</td></tr>
+        <tr><td>点线面数据</td><td>田块、边界、地标、导航线、AB 线、曲线和点位。</td><td><code>FieldRepository</code>、<code>BoundaryRepository</code>、<code>LandmarkRepository</code>、<code>GuidelineRepository</code></td><td>经纬度顺序、坐标来源、保存接口、地图回显。</td></tr>
+        <tr><td>固件升级</td><td>打点器升级包按 CMD 流程分包下发。</td><td><code>firmwareUpdateProcess</code>、<code>FirmwareUpgradeDialog</code></td><td>电量低于阈值、断连、分包失败、升级中不应重复操作。</td></tr>
+      </table>
+    </section>
+
+    <section class="panel">
+      <div class="section-head">
+        <div>
+          <h2>打点器连接和差分数据流</h2>
+          <p>核心是双向链路：打点器上报 NMEA，App 把 GGA 发给 NTRIP caster，caster 返回 RTCM 差分，App 再写回打点器。</p>
+        </div>
+        <span class="badge blue">NMEA / NTRIP</span>
+      </div>
+      <div class="diagram">
+        <div class="diagram-title">智能打点器数据流</div>
+        <pre class="mermaid">
+flowchart LR
+  HW[智能打点器硬件] <-->|classic SPP 或 BLE| BT[DotterBlueToothController]
+  BT --> NMEA[NMEA 解析<br/>GGA / GST / GPNTR]
+  NMEA --> State[Rx 状态<br/>fixedState / satellites / position / altitude / diffDeadline]
+  NMEA -->|GGA| NTRIP[NtripSocketController]
+  NTRIP -->|Socket.connect| Caster[NTRIP Caster / 基站]
+  Caster -->|RTCM 二进制差分| NTRIP
+  NTRIP -->|dataHandler| BT
+  BT -->|写回设备| HW
+  State --> UI[DotterPanel / 业务表单 / 地图点位]
+        </pre>
+      </div>
+      <div class="flow">
+        <div class="flow-step"><b>检查蓝牙</b><span><code>DottorController.connectDotterDevice</code> 先调用 <code>BlueToothUtils.checkBlueTooth</code>。</span></div>
+        <div class="flow-step"><b>扫描设备</b><span><code>DotterBlueToothController</code> 维护附近设备列表和上次连接缓存。</span></div>
+        <div class="flow-step"><b>建立连接</b><span>当前源码包含 classic 和 BLE 两类传输通道。</span></div>
+        <div class="flow-step"><b>解析 NMEA</b><span>识别 <code>$GNGGA</code> / <code>$GPGGA</code>，更新固定解、经纬度、海拔。</span></div>
+        <div class="flow-step"><b>连接基站</b><span><code>NtripSocketController</code> 通过 TCP 建立 NTRIP 连接。</span></div>
+        <div class="flow-step"><b>差分闭环</b><span>GGA 上行，RTCM 下行并写回打点器。</span></div>
+      </div>
+      <table>
+        <tr><th>状态</th><th>来源</th><th>用途</th><th>常见问题</th></tr>
+        <tr><td><code>isConnected</code></td><td>蓝牙连接状态。</td><td>控制连接按钮、忘记设备、升级、基站应用。</td><td>已连接不等于固定解，也不等于差分正常。</td></tr>
+        <tr><td><code>nearbyDotDevices</code></td><td>classic/BLE 扫描结果合并。</td><td>弹出设备选择列表。</td><td>Android 首次授权后扫描可能需要重试或 BLE 兜底。</td></tr>
+        <tr><td><code>connectDeviceName</code></td><td>当前连接设备名。</td><td>状态面板展示。</td><td>断开或忘记设备时要清空。</td></tr>
+        <tr><td><code>deviceSN</code> / <code>deviceVersion</code></td><td>CMD 报文解析。</td><td>缓存直连、固件升级、版本展示。</td><td>升级前版本为空时应提示正在获取版本。</td></tr>
+        <tr><td><code>batteryLevel</code></td><td>CMD 电量报文。</td><td>升级前置校验、面板展示。</td><td>低电量禁止升级。</td></tr>
+        <tr><td><code>diffDeadline</code></td><td>GGA 差分时效字段。</td><td>判断差分是否持续有效。</td><td>超过阈值通常说明 NTRIP 或 RTCM 写回异常。</td></tr>
+      </table>
+    </section>
+
+    <section class="panel">
+      <div class="section-head">
+        <div>
+          <h2>蓝牙连接生命周期</h2>
+          <p>打点器连接不是单一 API。当前代码优先尝试上次连接缓存，失败后再扫描；Android 还同时处理 classic 和 BLE 两类通道。</p>
+        </div>
+        <span class="badge amber">Bluetooth</span>
+      </div>
+      <div class="diagram">
+        <div class="diagram-title">连接状态机</div>
+        <pre class="mermaid">
+flowchart TD
+  A[点击连接打点器] --> B[检查蓝牙和权限]
+  B --> C{是否有上次连接缓存}
+  C -->|有| D[按缓存地址和协议直连]
+  C -->|无或失败| E[启动扫描]
+  D -->|成功| H[连接成功]
+  D -->|失败或超时| E
+  E --> F[classic 扫描 Android]
+  E --> G[BLE 扫描]
+  F --> I[合并 nearbyDotDevices]
+  G --> I
+  I --> J[选择设备]
+  J --> K[建立连接并发现写特征]
+  K --> H
+  H --> L[读取 SN 版本 电量]
+  L --> M[监听 NMEA CMD 二进制数据]
+  M --> N[连接基站并转发差分]
+        </pre>
+      </div>
+      <table>
+        <tr><th>阶段</th><th>代码行为</th><th>回归点</th></tr>
+        <tr><td>缓存直连</td><td>读取 <code>last_dotter_connection</code>，包含 SN、地址、协议和设备名。</td><td>忘记设备后缓存应清除；缓存失败要能回退扫描。</td></tr>
+        <tr><td>classic 扫描</td><td>Android 经典蓝牙扫描，匹配 <code>DDQ</code> 等命名规则。</td><td>首次授权冷启动、取消扫描、重复结果合并。</td></tr>
+        <tr><td>BLE 扫描</td><td>通过 <code>flutter_blue_plus</code> 扫描，展示增强版名称。</td><td>扫描失败重试、写特征是否可用、MTU 分包。</td></tr>
+        <tr><td>数据监听</td><td>文本报文进入 NMEA/CMD 解析，二进制报文提取基站距离。</td><td>拼包、二进制行、解析失败不能让页面崩溃。</td></tr>
+        <tr><td>断开和释放</td><td>停止扫描、关闭连接、取消订阅、清空当前连接状态。</td><td>退出页面、忘记设备、升级失败、基站断开。</td></tr>
+      </table>
+    </section>
+
+    <section class="panel">
+      <div class="section-head">
+        <div>
+          <h2>固定解和坐标使用</h2>
+          <p>业务表单只有在打点器固定解时才应该取打点器坐标，否则提示用户检查连接或定位状态。</p>
+        </div>
+        <span class="badge green">坐标采集</span>
+      </div>
+      <table>
+        <tr><th>字段 / 方法</th><th>含义</th><th>使用场景</th><th>注意点</th></tr>
+        <tr><td><code>fixedState</code></td><td>定位解状态；固定解常见判断为 4。</td><td>判断能否取打点器坐标。</td><td>不要只判断已连接，必须判断定位状态。</td></tr>
+        <tr><td><code>position</code></td><td>解析 NMEA 后的经纬度。</td><td>地标、边界、AB 线、曲线、出水桩定位。</td><td>注意纬经顺序和地图组件入参。</td></tr>
+        <tr><td><code>altitude</code></td><td>海拔或椭球高相关值。</td><td>点位保存、易挖宝打点。</td><td>和 geoid 相关字段一起确认含义。</td></tr>
+        <tr><td><code>getFixedPosition()</code></td><td>固定解时返回坐标，否则提示。</td><td>表单点击“打点”时调用。</td><td>空值时必须阻断保存或改为地图选点。</td></tr>
+        <tr><td><code>getFixedAltitude()</code></td><td>固定解时返回高度。</td><td>点位、曲线、AB 线等需要高度的业务。</td><td>异常值要有兜底。</td></tr>
+      </table>
+      <div class="grid cols-3">
+        <div class="card">
+          <h3>GGA</h3>
+          <p>更新固定解、卫星数、差分时效、经纬度、海拔和 geoid，也是发给 NTRIP 的上行数据。</p>
+        </div>
+        <div class="card">
+          <h3>GST</h3>
+          <p>从纬度和经度标准差计算精度，低精度时要提示或限制采集。</p>
+        </div>
+        <div class="card">
+          <h3>GPNTR / 二进制</h3>
+          <p>用于计算到基站距离，基站详情和调试差分状态时会用到。</p>
+        </div>
+      </div>
+    </section>
+
+    <section class="panel">
+      <div class="section-head">
+        <div>
+          <h2>打点器相关页面地图</h2>
+          <p>这些页面经常复用打点器坐标、地图选点和表单保存逻辑。</p>
+        </div>
+        <span class="badge violet">页面入口</span>
+      </div>
+      <div class="diagram">
+        <div class="diagram-title">业务页面关系</div>
+        <pre class="mermaid">
+flowchart TB
+  Device[设备 Tab] --> Dottor[DottorView 打点器首页]
+  Dottor --> Connect[连接 / 忘记 / 升级打点器]
+  Dottor --> Base[BaseStationManage<br/>基站管理]
+  Dottor --> Field[FieldManage<br/>田块管理]
+  Dottor --> Mark[MarkManage<br/>地标管理]
+  Dottor --> Boundary[BoundaryManage<br/>边界管理]
+  Dottor --> Guide[GuidelineManage<br/>导航线管理]
+  Field --> FieldDetail[FieldDetail<br/>边界 / 地标 / 导航线]
+  Common[common_pages] --> MarkerAdd[MarkerAdd]
+  Common --> CurveAdd[CurveAdd]
+  Common --> AblineAdd[AblineAdd]
+  Common --> NavPoint[NavigationToPoint]
+  Device --> Dig[DigView 易挖宝]
+  Dig --> PointManage[PointManage]
+  PointManage --> DigAdd[DigAddPoint]
+  PointManage --> DigShare[DigSharePoint]
+        </pre>
+      </div>
+      <div class="path-list">
+        <div class="path-item"><b>打点器首页</b><span><code>lib/app/modules/device/children/dottor/views/dottor_view.dart</code>、<code>dottor_controller.dart</code></span></div>
+        <div class="path-item"><b>蓝牙控制器</b><span><code>lib/app/controllers/dotter_bluetooth_controller.dart</code></span></div>
+        <div class="path-item"><b>NTRIP 控制器</b><span><code>lib/app/controllers/ntrip_socket_controller.dart</code></span></div>
+        <div class="path-item"><b>状态面板</b><span><code>lib/app/widgets/dotter_panel/dotter_panel.dart</code></span></div>
+        <div class="path-item"><b>基站管理</b><span><code>lib/app/modules/device/children/dottor/_children/base_station_manage</code></span></div>
+        <div class="path-item"><b>点线面公共页</b><span><code>lib/app/common_pages/maker_add</code>、<code>curve_add</code>、<code>abline_add</code>、<code>navigation_to_point</code></span></div>
+      </div>
+    </section>
+
+    <section class="panel">
+      <div class="section-head">
+        <div>
+          <h2>点线面采集业务矩阵</h2>
+          <p>这些页面都可能使用打点器坐标，但保存对象、几何结构和回归点不同。</p>
+        </div>
+        <span class="badge green">Collection</span>
+      </div>
+      <table>
+        <tr><th>业务</th><th>入口</th><th>坐标来源</th><th>保存和回归点</th></tr>
+        <tr><td>田块边界</td><td><code>FieldManage</code>、<code>FieldBoundary</code>、边界新增/编辑。</td><td>打点器连续采点或地图编辑。</td><td>闭合面、面积、内外边界、田块详情回显。</td></tr>
+        <tr><td>地标</td><td><code>MarkManage</code>、田块详情地标列表。</td><td>固定解单点或地图选点。</td><td>类型、名称、坐标、导航到点。</td></tr>
+        <tr><td>导航线</td><td><code>GuidelineManage</code>、田块详情导航线。</td><td>AB 点、曲线、复制或地图编辑。</td><td>A/B 点顺序、方向角、曲线点序、地图样式。</td></tr>
+        <tr><td>AB 线</td><td><code>abline_add</code> 公共页。</td><td>固定解取 A 点和 B 点，也可结合地图。</td><td>A/B 点不能相同，角度和方向按钮要回归。</td></tr>
+        <tr><td>曲线</td><td><code>curve_add</code> 公共页。</td><td>连续采点形成线。</td><td>点序、删除点、地图线段、保存后列表刷新。</td></tr>
+        <tr><td>易挖宝点位</td><td><code>dig</code>、<code>point_manage</code>、<code>dig_add_point</code>。</td><td>固定解坐标、海拔、地图辅助。</td><td>点列表、新增点、分享点、导航到点。</td></tr>
+        <tr><td>出水桩定位</td><td>出水桩新增或编辑定位步骤。</td><td>打点器固定解或地图选点。</td><td>经纬度顺序、设备保存后地图图标位置。</td></tr>
+      </table>
+      <div class="note amber-note">
+        <b>采集原则：</b>保存前必须明确坐标来自打点器、地图还是手机定位；用打点器坐标时必须检查固定解，不能只检查蓝牙已连接。
+      </div>
+    </section>
+
+    <section class="panel">
+      <div class="section-head">
+        <div>
+          <h2>NTRIP 基站流程</h2>
+          <p>需要能讲清 NTRIP 连接失败和差分异常时该看哪一层。</p>
+        </div>
+        <span class="badge amber">基站差分</span>
+      </div>
+      <div class="diagram">
+        <div class="diagram-title">基站连接时序</div>
+        <pre class="mermaid">
+sequenceDiagram
+  participant U as 用户
+  participant B as BaseStationManage
+  participant N as NtripSocketController
+  participant C as NTRIP Caster
+  participant D as DotterBlueToothController
+
+  U->>B: 选择基站并应用
+  B->>N: createSocket(ip, port, source, username, password)
+  N->>C: TCP connect + HTTP GET + Basic auth
+  C-->>N: 首包包含 200 则认为连接成功
+  D-->>N: 解析到 GGA 后 sendMsg
+  N->>C: GGA 上行
+  C-->>N: RTCM 差分流
+  N-->>D: dataHandler 转发
+  D-->>D: 写入当前蓝牙通道
+        </pre>
+      </div>
+      <table>
+        <tr><th>问题</th><th>先看哪里</th><th>常见原因</th></tr>
+        <tr><td>连不上打点器</td><td><code>BlueToothUtils</code>、权限、扫描列表、上次连接缓存。</td><td>蓝牙未开、权限未给、设备名不匹配、连接超时。</td></tr>
+        <tr><td>坐标不更新</td><td><code>DotterBlueToothController</code> NMEA 解析和 <code>fixedState</code>。</td><td>未收到 GGA、未固定解、串口拼包、设备未连接。</td></tr>
+        <tr><td>基站登录失败</td><td><code>NtripSocketController.createSocket</code> 首包和账号。</td><td>ip/port/source/user/pass 错误，网络不通。</td></tr>
+        <tr><td>差分超时</td><td><code>diffDeadline</code>、NTRIP socket、RTCM 转发。</td><td>GGA 未上行、caster 无数据、蓝牙写回失败。</td></tr>
+        <tr><td>iOS 表现异常</td><td><a href="../agri_server_app/docs/ios_dotter_and_ntrip.md">../agri_server_app/docs/ios_dotter_and_ntrip.md</a> 和当前源码。</td><td>平台蓝牙能力、权限、BLE 服务特征、日志二进制解析。</td></tr>
+      </table>
+      <div class="grid cols-3">
+        <div class="card">
+          <h3>默认基站</h3>
+          <p>国内配置可带默认基站，海外包可能为空。文档里不要记录账号密码。</p>
+        </div>
+        <div class="card">
+          <h3>手动基站</h3>
+          <p>手动添加的基站存本地列表，支持编辑、删除、搜索和应用。</p>
+        </div>
+        <div class="card">
+          <h3>上次应用基站</h3>
+          <p>优先恢复上次应用基站；不存在时回退默认基站或第一个手动基站。</p>
+        </div>
+      </div>
+    </section>
+
+    <section class="panel">
+      <div class="section-head">
+        <div>
+          <h2>常见需求落点和回归清单</h2>
+          <p>打点器需求必须按硬件、平台、坐标、保存对象和异常提示分层回归。</p>
+        </div>
+        <span class="badge red">Checklist</span>
+      </div>
+      <table>
+        <tr><th>需求类型</th><th>优先查看</th><th>必须回归</th></tr>
+        <tr><td>连接按钮或设备列表</td><td><code>DottorController</code>、<code>DotterBlueToothController</code>、<code>dottor_view.dart</code></td><td>蓝牙未开、权限拒绝、缓存直连、扫描选择、断开后重连。</td></tr>
+        <tr><td>坐标展示或精度</td><td><code>_updateState</code>、<code>fixedState</code>、<code>position</code>、<code>accuracy</code></td><td>GGA、GST、未固定解、拼包异常、地图点位顺序。</td></tr>
+        <tr><td>基站管理</td><td><code>BaseStationManageController</code>、<code>NtripSocketController</code></td><td>新增、编辑、删除、应用、上次应用恢复、登录失败。</td></tr>
+        <tr><td>点线面采集</td><td><code>common_pages</code>、<code>field_manage</code>、<code>mark_manage</code>、<code>guideline_manage</code></td><td>固定解校验、地图选点降级、保存接口、列表刷新、详情回显。</td></tr>
+        <tr><td>固件升级</td><td><code>updateDot</code>、<code>firmwareUpdateProcess</code>、<code>FirmwareUpgradeDialog</code></td><td>电量低、版本为空、升级中断、分包重试、成功失败状态。</td></tr>
+        <tr><td>iOS/Android 差异</td><td>平台权限、BLE/classic 通道、<code>ios_dotter_and_ntrip.md</code></td><td>Android classic、Android BLE、iOS BLE、权限文案和 Info.plist/Manifest。</td></tr>
+      </table>
+    </section>
+
+    <section class="panel">
+      <div class="section-head">
+        <div>
+          <h2>打点器需求开发 SOP</h2>
+          <p>打点器相关需求必须明确平台、连接通道、坐标来源和保存接口。</p>
+        </div>
+        <span class="badge cyan">开发流程</span>
+      </div>
+      <table>
+        <tr><th>步骤</th><th>检查内容</th><th>输出</th></tr>
+        <tr><td>1. 定平台</td><td>Android、iOS、国内包、海外包是否都要支持；是否涉及蓝牙权限或平台清单。</td><td>平台影响说明。</td></tr>
+        <tr><td>2. 定连接通道</td><td>classic、BLE、上次连接缓存、扫描列表、断开重连。</td><td>连接链路图。</td></tr>
+        <tr><td>3. 定坐标来源</td><td>打点器固定解、地图选点、手机定位，是否允许降级。</td><td>定位策略。</td></tr>
+        <tr><td>4. 定数据保存</td><td>地标、边界、导航线、AB 线、曲线、出水桩定位分别走哪个 Repository。</td><td>接口清单。</td></tr>
+        <tr><td>5. 定异常提示</td><td>未连接、未固定解、基站失败、差分超时、权限拒绝。</td><td>提示和回归用例。</td></tr>
+        <tr><td>6. 真机验证</td><td>蓝牙和 NTRIP 必须真机验证，模拟器只能看页面和非硬件逻辑。</td><td>真机截图或录屏。</td></tr>
+      </table>
+    </section>
+
+    <p class="footer">打点器业务涉及硬件、蓝牙、网络和地图。入职首月先掌握链路和低风险需求，协议和跨平台能力调整必须找负责人确认。</p>
+  </div>
+  <script src="https://cdn.jsdelivr.net/npm/mermaid@10/dist/mermaid.min.js"></script>
+  <script src="assets/site.js"></script>
+</body>
+</html>

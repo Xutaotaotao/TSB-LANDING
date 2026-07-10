@@ -1,0 +1,204 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>agri_server_app 入职手册</title>
+  <link rel="stylesheet" href="assets/styles.css?v=20260710b">
+</head>
+<body>
+  <div class="layout">
+    <header class="site-header">
+      <p class="eyebrow">Onboarding Handbook · agri_server_app</p>
+      <h1>入职手册：岗位学习地图与 3 个月成长安排</h1>
+      <p class="lead">
+        本手册面向即将负责 <code>agri_server_app</code> 的 Flutter 开发入职人员。目标是 1 个月内能 cover 常规需求，优先掌握出水桩业务，其次掌握打点器相关业务，最后能讲清并在指导下完成打包、发布和应用商店上架。
+      </p>
+    </header>
+
+    <nav class="top-nav">
+      <a href="index.html">学习地图</a>
+      <a href="architecture.html">项目架构</a>
+      <a href="water-pile.html">出水桩业务</a>
+      <a href="dotter.html">打点器业务</a>
+      <a href="release.html">发布上架</a>
+      <a href="resources.html">工具与链接</a>
+      <span class="spacer"></span>
+      <button type="button" data-print>打印 / PDF</button>
+    </nav>
+
+    <section class="panel">
+      <div class="section-head">
+        <div>
+          <h2>岗位目标</h2>
+          <p>入职人员不是只会改页面，而是要能从需求入口一路追到路由、Controller、Repository、接口、模型、异常分支、回归点和发布影响。</p>
+        </div>
+        <span class="badge green">1 个月 cover 常规需求</span>
+      </div>
+      <div class="grid cols-4">
+        <div class="card">
+          <h3>第一优先级：出水桩</h3>
+          <p>先掌握田块、设备、地图图层、详情、开关阀、轮灌组、自动轮灌、MQTT 实时刷新和阻塞弹窗。</p>
+        </div>
+        <div class="card">
+          <h3>第二优先级：打点器</h3>
+          <p>理解智能打点器连接、NMEA/GGA、NTRIP 差分、基站管理，以及点、线、边界、田块采集入口。</p>
+        </div>
+        <div class="card">
+          <h3>第三优先级：发布上架</h3>
+          <p>能区分 APK/AAB/IPA、flavor、版本号、测试包、预发包、iOS、Google Play 和国内渠道上架要求。</p>
+        </div>
+        <div class="card">
+          <h3>交付标准</h3>
+          <p>每个需求必须有影响范围、自测步骤、截图或录屏、异常分支说明、验证命令和发布风险判断。</p>
+        </div>
+      </div>
+      <div class="note amber-note">
+        <b>权限边界：</b>入职首月可以在指导下执行测试包和预发包流程；正式生产发布、证书、签名、应用市场账号和敏感配置必须由负责人确认。
+      </div>
+    </section>
+
+    <section class="panel">
+      <div class="section-head">
+        <div>
+          <h2>岗位学习地图</h2>
+          <p>学习顺序按“能跑项目 -> 能定位页面 -> 能改小需求 -> 能理解出水桩 -> 能交付并发布”的路径推进。</p>
+        </div>
+        <span class="badge blue">学习路径</span>
+      </div>
+      <div class="diagram">
+        <div class="diagram-title">学习地图总览</div>
+        <pre class="mermaid">
+flowchart LR
+  A[开发工具<br/>Git / Cursor / Codex] --> B[Flutter 工程基础<br/>Dart / Flutter / GetX]
+  B --> C[项目架构<br/>main / ConfigService / AppPages]
+  C --> D[数据层<br/>Dio / AppHttp / Repository / Result / model]
+  D --> E[出水桩核心<br/>WaterPileController / Piles / MQTT]
+  E --> F[打点器相关<br/>Bluetooth / NTRIP / 点线面]
+  F --> G[发布上线<br/>flavor / APK / AAB / IPA / 上架]
+  G --> H[独立 cover<br/>需求拆解 / 自测 / MR / 发布风险]
+        </pre>
+      </div>
+      <div class="grid cols-3">
+        <div class="card">
+          <h3>日常学习重点</h3>
+          <ul>
+            <li>每天至少读一个入口链路：View -> Controller -> Repository -> model。</li>
+            <li>每个新字段都确认来源、空值、异常文案、刷新时机。</li>
+            <li>出水桩需求必须区分接口刷新、MQTT 推送、返回刷新和田块切换。</li>
+          </ul>
+        </div>
+        <div class="card">
+          <h3>成长路径</h3>
+          <ul>
+            <li>第 1 周：能跑、能定位、能改低风险 UI/字段。</li>
+            <li>第 2 周：能独立完成普通页面小需求。</li>
+            <li>第 3 周：能进入出水桩核心链路并处理状态问题。</li>
+            <li>第 4 周：能完整闭环一个常规需求。</li>
+          </ul>
+        </div>
+        <div class="card">
+          <h3>技能要求</h3>
+          <ul>
+            <li>Flutter 3.38、Dart、GetX、Dio、json_serializable。</li>
+            <li>地图、定位、蓝牙、NTRIP、MQTT、权限、i18n。</li>
+            <li>Android/iOS flavor 构建、版本号、渠道差异和商店审核基础。</li>
+          </ul>
+        </div>
+      </div>
+    </section>
+
+    <section class="panel">
+      <div class="section-head">
+        <div>
+          <h2>3 个月阶段目标</h2>
+          <p>首月重点是能 cover 常规需求；第二个月提升业务深度；第三个月达到稳定负责模块、参与发布和线上观察的能力。</p>
+        </div>
+        <span class="badge teal">阶段性目标</span>
+      </div>
+      <div class="timeline">
+        <div class="milestone">
+          <div class="time">第 1 月</div>
+          <div>
+            <h3>能 cover agri_server_app 常规需求</h3>
+            <p>跑通环境，理解项目架构和数据流，完成多个低风险任务，进入出水桩模块，能处理展示、字段、状态刷新、简单交互和常规 bugfix。发布层面能在指导下构建测试包或预发包。</p>
+          </div>
+        </div>
+        <div class="milestone">
+          <div class="time">第 2 月</div>
+          <div>
+            <h3>能独立承接中等复杂度需求</h3>
+            <p>深入出水桩、打点器、地图、基站、权限、i18n、异常处理。能拆解影响范围，写清回归用例，处理 review 反馈，并能主动识别发布风险。</p>
+          </div>
+        </div>
+        <div class="milestone">
+          <div class="time">第 3 月</div>
+          <div>
+            <h3>能稳定负责模块和发版协作</h3>
+            <p>可以负责一个完整需求从开发到上线观察，能排查接口、MQTT、蓝牙、构建和商店审核问题。遇到协议、支付、鉴权、证书、签名和线上事故时知道何时升级负责人。</p>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <section class="panel">
+      <div class="section-head">
+        <div>
+          <h2>首月 20 个工作日安排</h2>
+          <p>第一周不安排纯学习，从 D2 开始上手低风险代码；第 3 周进入出水桩；第 4 周完成一个常规需求闭环。</p>
+        </div>
+        <span class="badge violet">首月计划</span>
+      </div>
+      <div class="day-plan">
+        <div class="head">工作日</div><div class="head">学习 / 编码内容</div><div class="head">验收点</div><div class="head">产出</div>
+        <div class="day">D1</div><div>安装 Git、Flutter、Cursor、Codex；拉取项目；阅读 <code>README.md</code>、<code>pubspec.yaml</code>。</div><div>能说明 Flutter 版本、主要依赖和项目入口。</div><div>环境截图、启动记录。</div>
+        <div class="day">D2</div><div>读 <code>lib/main.dart</code>、<code>ConfigService</code>；理解 flavor、baseApi、隐私同意和 Sentry 初始化。</div><div>能说明启动链路；完成一个文案或空态小改。</div><div>第一处低风险改动。</div>
+        <div class="day">D3</div><div>读 <code>AppPages</code>、<code>Routes</code>、设备页和出水桩入口。</div><div>能从设备 Tab 追到 <code>WaterPileView</code> 和 Binding。</div><div>路由链路笔记。</div>
+        <div class="day">D4</div><div>学习 GetX：<code>Rx</code>、<code>Obx</code>、<code>GetBuilder</code>、Controller 生命周期。</div><div>能解释一个字段如何驱动 UI。</div><div>字段展示练习。</div>
+        <div class="day">D5</div><div>整理第一周改动，运行 <code>flutter analyze</code>。</div><div>MR 或练习分支包含影响范围、自测步骤、截图。</div><div>第 1 周小 MR。</div>
+
+        <div class="day">D6</div><div>读 <code>AppHttp</code>、<code>AppInterceptors</code>、<code>Result</code>。</div><div>能说明 cookie、Language、超时、401 处理。</div><div>HTTP 链路笔记。</div>
+        <div class="day">D7</div><div>读 Repository 模式：<code>piles_repository.dart</code>、<code>field_repository.dart</code>。</div><div>能写出 Ok/Error 分支处理方式。</div><div>接口调用练习。</div>
+        <div class="day">D8</div><div>学习模型和 <code>json_serializable</code>，读 <code>classes/water_pile.dart</code>。</div><div>知道字段变更后要跑 build_runner。</div><div>模型字段说明表。</div>
+        <div class="day">D9</div><div>学习 i18n、MessageUtils、公共组件和空态。</div><div>避免硬编码用户可见文案。</div><div>i18n 小练习。</div>
+        <div class="day">D10</div><div>完成一个普通页面小需求或模拟需求。</div><div>MR 有自测、异常分支、未覆盖风险。</div><div>第 2 周小 MR。</div>
+
+        <div class="day">D11</div><div>读出水桩总览：<code>WaterPileController</code>、五个底部面板、地图图层。</div><div>能讲清 <code>selectedField</code>、<code>pilesList</code>、<code>infoType</code>。</div><div>出水桩状态图。</div>
+        <div class="day">D12</div><div>读田块切换和设备列表刷新；理解缓存、防抖和过期请求丢弃。</div><div>能区分接口刷新和返回刷新。</div><div>刷新链路笔记。</div>
+        <div class="day">D13</div><div>读设备详情、开关阀、调压、操作记录。</div><div>能说明预检查、接口提交、MQTT 回推。</div><div>详情链路图。</div>
+        <div class="day">D14</div><div>读轮灌组、自动轮灌、批量刷新、批量升级、阻塞弹窗。</div><div>能说明哪些操作是异步结果。</div><div>风险点清单。</div>
+        <div class="day">D15</div><div>修一个出水桩显示、状态或刷新类练习问题。</div><div>覆盖接口刷新、MQTT、返回刷新。</div><div>第 3 周练习 MR。</div>
+
+        <div class="day">D16</div><div>读打点器、NTRIP、基站管理、点线面采集资料。</div><div>能说明 GGA、RTCM、固定解、蓝牙连接状态。</div><div>打点器流程图。</div>
+        <div class="day">D17</div><div>读发布流程：flavor、APK、AAB、IPA、版本号、重命名脚本。</div><div>能选择正确构建命令和产物路径。</div><div>发布检查清单。</div>
+        <div class="day">D18</div><div>独立拆解一个常规需求，列入口、文件、接口、状态、风险。</div><div>方案通过 mentor review。</div><div>需求拆解文档。</div>
+        <div class="day">D19</div><div>实现、联调、自测、跑检查，补齐 MR 描述。</div><div>无新增阻塞问题，风险讲得清楚。</div><div>完整需求 MR。</div>
+        <div class="day">D20</div><div>复盘答辩：架构、出水桩、打点器、发布上架、失败排查。</div><div>能 cover 常规需求；高风险事项能主动升级。</div><div>首月验收结论。</div>
+      </div>
+    </section>
+
+    <section class="panel">
+      <div class="section-head">
+        <div>
+          <h2>首月验收标准</h2>
+          <p>验收不看“读了多少”，看能否把需求交付闭环并讲清影响范围。</p>
+        </div>
+        <span class="badge amber">考核证据</span>
+      </div>
+      <table>
+        <tr><th>能力项</th><th>通过标准</th><th>建议权重</th><th>证据</th></tr>
+        <tr><td>工程基础</td><td>能跑项目，知道 Flutter、flavor、路由、常用命令和构建产物差异。</td><td>15%</td><td>环境记录、命令记录、启动截图。</td></tr>
+        <tr><td>代码定位</td><td>能从页面入口追到 Controller、Repository、model、接口和异常分支。</td><td>15%</td><td>链路笔记、小 MR。</td></tr>
+        <tr><td>出水桩业务</td><td>能解释田块、设备、轮灌组、自动轮灌、MQTT、阻塞弹窗之间的关系。</td><td>35%</td><td>出水桩流程图、状态问题修复记录。</td></tr>
+        <tr><td>打点器业务</td><td>能说明蓝牙连接、NMEA/GGA、NTRIP 差分、点线面采集入口。</td><td>10%</td><td>打点器流程图、资料复述。</td></tr>
+        <tr><td>交付能力</td><td>能独立完成一个常规需求，MR 写清影响范围、自测和风险。</td><td>15%</td><td>完整 MR 或等价演练。</td></tr>
+        <tr><td>发布意识</td><td>能讲清 APK/AAB/IPA、iOS、Google Play 和国内应用商店基本上架流程。</td><td>10%</td><td>发布检查清单、构建演练。</td></tr>
+      </table>
+    </section>
+
+    <p class="footer">本手册基于 /Users/huace/Documents/gitlab/agri_server_app 当前源码和 docs 资料整理。后续模块职责、打包脚本或上架渠道变化时需要同步更新。</p>
+  </div>
+  <script src="https://cdn.jsdelivr.net/npm/mermaid@10/dist/mermaid.min.js"></script>
+  <script src="assets/site.js"></script>
+</body>
+</html>

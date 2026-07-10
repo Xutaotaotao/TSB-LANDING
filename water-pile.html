@@ -1,0 +1,432 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>出水桩业务开发手册</title>
+  <link rel="stylesheet" href="assets/styles.css?v=20260710b">
+</head>
+<body>
+  <div class="layout">
+    <header class="site-header">
+      <p class="eyebrow">Priority 1 · Water Pile</p>
+      <h1>出水桩业务核心流程图与开发手册</h1>
+      <p class="lead">
+        出水桩是入职首月的第一重点。必须能讲清业务对象、入口、中央状态、田块切换、设备列表、地图图层、设备详情、开关阀、轮灌组、自动轮灌、MQTT 实时刷新、阻塞弹窗和需求回归路径。
+      </p>
+    </header>
+
+    <nav class="top-nav">
+      <a href="index.html">学习地图</a>
+      <a href="architecture.html">项目架构</a>
+      <a href="water-pile.html">出水桩业务</a>
+      <a href="dotter.html">打点器业务</a>
+      <a href="release.html">发布上架</a>
+      <a href="resources.html">工具与链接</a>
+      <span class="spacer"></span>
+      <button type="button" data-print>打印 / PDF</button>
+    </nav>
+
+    <section class="panel">
+      <div class="section-head">
+        <div>
+          <h2>模块定位</h2>
+          <p>出水桩模块以 <code>WaterPileController</code> 为中央状态，所有底部面板、地图图层和详情页围绕当前田块和设备列表更新。</p>
+        </div>
+        <span class="badge green">首月核心</span>
+      </div>
+      <div class="diagram">
+        <div class="diagram-title">出水桩核心架构</div>
+        <pre class="mermaid">
+flowchart TB
+  Entry[设备 Tab -> WaterPileView] --> Binding[WaterPileBinding]
+  Binding --> WPC[WaterPileController<br/>中央状态]
+  WPC --> State[selectedField / pilesList / infoType / selectedOutletPileCodes]
+  WPC --> Map[地图和图层<br/>LayerDevice / Topology / MapSider]
+  WPC --> Panels[底部五面板<br/>field / device / group / auto / people]
+  WPC --> Repo[Repository<br/>Piles / Group / Auto / People / Field]
+  Repo --> API[agri-irrigation API]
+  WPC --> MQTT[MqttService 监听<br/>deviceStatus / refreshAll / autoPressure / disablePort / closeFailed]
+  MQTT --> State
+  State --> Map
+  State --> Panels
+        </pre>
+      </div>
+      <div class="path-list">
+        <div class="path-item"><b>主目录</b><span><a href="../agri_server_app/lib/app/modules/device/children/pile">../agri_server_app/lib/app/modules/device/children/pile</a></span></div>
+        <div class="path-item"><b>开发详版</b><span><a href="../agri_server_app/docs/%E6%96%B0%E4%BA%BA%E4%B8%8A%E6%89%8B%E8%B5%84%E6%96%99/%E5%87%BA%E6%B0%B4%E6%A1%A9%E6%A8%A1%E5%9D%97%E5%8A%9F%E8%83%BD%E5%88%86%E6%9E%90.html">agri_server_app/docs/入职上手资料/出水桩模块功能分析.html</a></span></div>
+        <div class="path-item"><b>主 Controller</b><span><code>lib/app/modules/device/children/pile/controllers/water_pile_controller.dart</code></span></div>
+      </div>
+    </section>
+
+    <section class="panel">
+      <div class="section-head">
+        <div>
+          <h2>业务对象关系</h2>
+          <p>先把对象边界分清楚。大部分需求不是单个页面问题，而是田块、设备、出水口、轮灌组、自动轮灌和异步事件一起变化。</p>
+        </div>
+        <span class="badge teal">Domain Model</span>
+      </div>
+      <div class="diagram">
+        <div class="diagram-title">业务对象主关系</div>
+        <pre class="mermaid">
+flowchart LR
+  Field[田块 Field<br/>fieldCode / geoData / organizationCode] --> Device[出水桩设备 WaterPileDevice<br/>outletPileCode / sn / pn / lng / lat]
+  Device --> Port[出水口 Port<br/>portNumber / openPercent / status]
+  Device --> Master[主从关系<br/>isMaster / masterSn / meshConnectStatus]
+  Port --> Group[轮灌组 Group<br/>一组设备和指定出水口]
+  Group --> Auto[自动轮灌 Automatic<br/>多个轮灌组按时长编排]
+  Device --> Mqtt[MQTT 事件<br/>deviceStatus / refreshAll / closeFailed]
+  Field --> Block[阻塞事件 FieldBlockPopup<br/>组网 / 刷新 / 升级]
+  Mqtt --> Device
+  Block --> Field
+        </pre>
+      </div>
+      <table>
+        <tr><th>对象</th><th>业务含义</th><th>需求里最常改什么</th><th>关键代码</th></tr>
+        <tr><td>田块 Field</td><td>出水桩归属范围，也是列表、地图、心跳、阻塞事件和水压阈值的筛选条件。</td><td>田块切换、田块列表、自建/受邀权限、地图飞行、无边界空态。</td><td><code>selectedField</code>、<code>BottomFieldController</code>、<code>FieldRepository</code></td></tr>
+        <tr><td>出水桩设备</td><td>一台控制器和球阀组合，具备坐标、在线、电量、信号、水压、阀门状态、固件状态。</td><td>设备列表字段、地图图标、详情字段、删除/编辑/换主站、升级提示。</td><td><code>WaterPileDevice</code>、<code>PilesRepository</code>、<code>pilesList</code></td></tr>
+        <tr><td>出水口</td><td>一个出水桩可以有多个口，每个口有开度和状态；开关阀实际操作的是某个口。</td><td>开阀、关阀、调角度、禁用口、口号展示、口状态异常。</td><td><code>outletPilePortDetail</code>、<code>outletPilePort</code>、<code>groupOutletPilePort</code></td></tr>
+        <tr><td>轮灌组</td><td>把多个“设备 + 出水口”组成一组，支持批量开关、调压和操作记录。</td><td>组列表、组详情、批量开关、组内调角度、一键调压。</td><td><code>GroupRepository</code>、<code>bottom_group</code>、<code>group_add</code></td></tr>
+        <tr><td>自动轮灌</td><td>用多个轮灌组按顺序和时长编排，支持启动、停止、改名、调整组时长。</td><td>启停、详情、组时长、顺序关系、异常提示。</td><td><code>AutoRepository</code>、<code>bottom_auto</code>、<code>auto_add</code></td></tr>
+        <tr><td>阻塞事件</td><td>批量组网、刷新、升级等长任务期间阻止重复操作，用弹窗展示进度和结果。</td><td>弹窗文案、进度刷新、失败态、确认/取消、轮询频率。</td><td><code>fieldBlockPopup</code>、<code>dialog_refresh</code>、<code>dialog_upgrade</code></td></tr>
+      </table>
+    </section>
+
+    <section class="panel">
+      <div class="section-head">
+        <div>
+          <h2>入职人员必须掌握的中央状态</h2>
+          <p>常规需求 80% 都会影响这些状态。先确认状态，再动 UI。</p>
+        </div>
+        <span class="badge blue">唯一真相来源</span>
+      </div>
+      <table>
+        <tr><th>状态</th><th>含义</th><th>影响范围</th><th>排查重点</th></tr>
+        <tr><td><code>selectedField</code></td><td>当前选中田块。</td><td>设备列表、地图飞行、阻塞弹窗、水压阈值、心跳。</td><td>切田块后是否清空选中设备，是否丢弃旧请求。</td></tr>
+        <tr><td><code>pilesList</code></td><td>当前田块出水桩设备列表。</td><td>地图图标、设备列表、详情页、状态展示。</td><td>接口刷新和 MQTT 推送是否合并正确。</td></tr>
+        <tr><td><code>selectedOutletPileCodes</code></td><td>当前选中设备编码。</td><td>地图高亮、底部设备详情、返回列表。</td><td>详情页不应持有旧设备副本，要从 <code>pilesList</code> 查最新对象。</td></tr>
+        <tr><td><code>infoType</code></td><td>底部面板类型。</td><td>field、device、group、auto、people 五个视图切换。</td><td>新增入口时不要破坏面板切换和返回路径。</td></tr>
+        <tr><td><code>fieldBlockPopup</code></td><td>田块阻塞事件。</td><td>批量刷新、批量升级、一键组网等全屏弹窗。</td><td>异步任务中的取消、确认、轮询和 MQTT 更新。</td></tr>
+        <tr><td><code>waterPileShowLayer</code></td><td>图层开关。</td><td>设备图层显示隐藏。</td><td>地图图标异常时先看图层开关和数据源。</td></tr>
+        <tr><td><code>isBottomListShow</code></td><td>底部面板是否展开。</td><td>地图飞行视野、底部列表、返回行为。</td><td>地图定位会把田块放到上半屏，避免被面板遮住。</td></tr>
+        <tr><td><code>isShowtopology</code></td><td>拓扑图层开关。</td><td>设备拓扑、地图信息气泡、图层切换。</td><td>切田块或点设备时要确认是否需要关闭拓扑。</td></tr>
+        <tr><td><code>highPressureThreshold</code> / <code>lowPressureThreshold</code></td><td>水压高低阈值。</td><td>地图气泡、水压异常角标、压力展示。</td><td>阈值按田块拉取，默认值只是兜底。</td></tr>
+      </table>
+      <div class="grid cols-3">
+        <div class="card">
+          <h3>底部 field 面板</h3>
+          <p>田块列表、搜索、自建/受邀标签、编辑边界、退出田块。切换田块后要清空选中设备并刷新列表。</p>
+        </div>
+        <div class="card">
+          <h3>底部 device 面板</h3>
+          <p>设备列表和设备详情入口。详情必须从 <code>pilesList</code> 按 <code>outletPileCode</code> 取最新对象。</p>
+        </div>
+        <div class="card">
+          <h3>底部 group 面板</h3>
+          <p>轮灌组列表、批量开关、一键调压、组详情。动作结果经接口和 MQTT 共同收敛。</p>
+        </div>
+        <div class="card">
+          <h3>底部 auto 面板</h3>
+          <p>自动轮灌列表、启停、编辑名称、编辑组时长。它依赖轮灌组的正确配置。</p>
+        </div>
+        <div class="card">
+          <h3>底部 people 面板</h3>
+          <p>田块人员和协作相关入口。需求通常影响权限展示和操作入口。</p>
+        </div>
+        <div class="card">
+          <h3>地图工具栏</h3>
+          <p>图层、拓扑、添加设备、组网、刷新、升级等工具入口，很多操作会触发阻塞弹窗。</p>
+        </div>
+      </div>
+    </section>
+
+    <section class="panel">
+      <div class="section-head">
+        <div>
+          <h2>主流程：进入模块到设备状态刷新</h2>
+          <p>这是出水桩页面最重要的闭环。新增需求前先看它是否改变这条链路。</p>
+        </div>
+        <span class="badge teal">入口流程</span>
+      </div>
+      <div class="diagram">
+        <div class="diagram-title">初始化和刷新链路</div>
+        <pre class="mermaid">
+flowchart TD
+  A[进入 WaterPileView] --> B[WaterPileController.onInit]
+  B --> C[init: 创建地图控制器 / 监听 zoom]
+  C --> D{是否有 last_view_field_id}
+  D -->|没有| E[getFieldPageList 获取首个田块]
+  D -->|有| F[getFieldDetail 恢复上次田块]
+  E --> G[写 selectedField]
+  F --> G
+  G --> H[地图飞到田块]
+  H --> I[updatePilesList<br/>缓存优先 + 请求序号防过期]
+  H --> J[updateFieldBlockPopup]
+  H --> K[fetchFieldWaterPressureThresholds]
+  H --> L[checkMasterDeviceUpgrade]
+  I --> M[pilesList 更新]
+  M --> N[地图设备图层重绘]
+  M --> O[底部设备列表/详情重建]
+  B --> P[注册 MQTT 监听]
+  P --> Q[deviceStatus / refreshAll / disablePort / closeFailed]
+  Q --> I
+  Q --> M
+        </pre>
+      </div>
+      <div class="note green-note">
+        <b>排查口诀：</b>状态不刷新时先判断来源：接口列表、MQTT 单设备更新、批量刷新回推、返回页面刷新、切田块刷新。不要一上来把每个 MQTT 事件都改成强刷列表。
+      </div>
+      <table>
+        <tr><th>阶段</th><th>细节</th><th>为什么重要</th></tr>
+        <tr><td>恢复田块</td><td>先读 <code>last_view_field_id</code>；没有则取第一页第一个可用田块，有则按 id 拉详情。</td><td>决定首屏加载哪个田块，也决定后续列表和心跳的 fieldCode。</td></tr>
+        <tr><td>地图飞行</td><td><code>moveToSelectedField</code> 用田块边界计算视野；底部面板展开时会扩展 south，让田块留在上半屏。</td><td>如果改底部面板高度，要回归地图定位是否被遮挡。</td></tr>
+        <tr><td>设备列表</td><td><code>updatePilesList</code> 支持缓存优先、请求 token 防过期、短时间请求复用。</td><td>快速切田块、MQTT 高频推送时，不能让旧请求覆盖新田块。</td></tr>
+        <tr><td>心跳</td><td>进入田块后立即心跳，之后周期心跳。</td><td>后端会根据 App 正在关注的田块决定设备事件推送。</td></tr>
+        <tr><td>网络恢复</td><td>网络恢复只刷新设备列表和阻塞弹窗，不重跑 init。</td><td>避免重建地图、重复注册 MQTT、重复启动定时器。</td></tr>
+      </table>
+    </section>
+
+    <section class="panel">
+      <div class="section-head">
+        <div>
+          <h2>地图图层、设备状态和异常展示</h2>
+          <p>地图上看到的每个图标都来自 <code>pilesList</code>。地图显示异常时，不要只看 Widget，要先看设备字段和图层开关。</p>
+        </div>
+        <span class="badge blue">Map Layer</span>
+      </div>
+      <table>
+        <tr><th>字段</th><th>含义</th><th>展示规则</th><th>排查点</th></tr>
+        <tr><td><code>onlineStatus</code></td><td>在线状态，<code>2</code> 才是在线。</td><td>非在线会显示离线/未组网类状态，角标可能进入异常分支。</td><td>不要把 <code>1</code> 当在线；从站未组网也会影响主从关系判断。</td></tr>
+        <tr><td><code>valveStatus</code></td><td>阀门状态：开启中、已开启、关闭中、已关闭、调整中、超时、失败。</td><td><code>2</code> 才是已开启，决定图标明暗和气泡开度展示。</td><td>超时/失败要看 MQTT 和操作记录，不只看接口返回。</td></tr>
+        <tr><td><code>waterPressure</code></td><td>水压，可能还有 <code>waterPressure1</code>、<code>waterPressure2</code>。</td><td>已开启且非调压时展示；低于低阈值或高于高阈值要标异常。</td><td>确认阈值是否按当前田块刷新。</td></tr>
+        <tr><td><code>battery</code> / <code>chargeStatus</code></td><td>电量和充电状态。</td><td>低电量会触发红色提示；充电时优先显示充电态。</td><td>电量为空时按低电量兜底展示，避免误判为空白。</td></tr>
+        <tr><td><code>signalStrength</code></td><td>信号强度，<code>0</code> 强、<code>1</code> 中、<code>2</code> 弱。</td><td>信号文案和颜色由它决定。</td><td>这是反向数值，不要按数值越大越强理解。</td></tr>
+        <tr><td><code>isMaster</code> / <code>masterSn</code></td><td>主站和从站关系。</td><td>主站、从站、IV200、mesh 状态决定右上角标。</td><td>主站在线状态变化时会触发整表刷新。</td></tr>
+        <tr><td><code>updateStatus</code></td><td>固件升级状态。</td><td>主站有升级时可能触发批量升级提醒。</td><td>提醒按田块每天控制，不要重复弹。</td></tr>
+        <tr><td><code>autoPressure</code></td><td>自动调压中。</td><td>调压中时气泡优先显示调压状态。</td><td>开始/停止来自 MQTT，结束后要刷新列表。</td></tr>
+      </table>
+      <div class="flow">
+        <div class="flow-step"><b>图层门控</b><span><code>waterPileShowLayer</code> 不含 device 时，整个设备图层隐藏。</span></div>
+        <div class="flow-step"><b>缩放规则</b><span>小于约 14 隐藏，14 到 16 线性缩放，大于 16.3 显示名称和信息气泡。</span></div>
+        <div class="flow-step"><b>选中规则</b><span><code>selectedOutletPileCodes</code> 包含当前设备编码时显示大图标，并让底部切到设备详情。</span></div>
+        <div class="flow-step"><b>亮暗规则</b><span><code>valveStatus == 2</code> 是亮态，否则是暗态。</span></div>
+        <div class="flow-step"><b>异常角标</b><span>离线、低电量、超时失败、高低水压、主从和 mesh 状态共同决定。</span></div>
+      </div>
+    </section>
+
+    <section class="panel">
+      <div class="section-head">
+        <div>
+          <h2>设备详情与出水口控制</h2>
+          <p>开阀、关阀、角度调节、水压趋势和操作记录是最常见的出水桩需求入口。</p>
+        </div>
+        <span class="badge amber">高频需求</span>
+      </div>
+      <div class="flow">
+        <div class="flow-step"><b>选择设备</b><span>地图图标或设备列表写入 <code>selectedOutletPileCodes</code>。</span></div>
+        <div class="flow-step"><b>打开详情</b><span>详情页按 outletPileCode 从 <code>pilesList</code> 查实时设备对象。</span></div>
+        <div class="flow-step"><b>预检查</b><span>开阀/关阀/切口前先调用 check 类接口，处理自动组冲突等。</span></div>
+        <div class="flow-step"><b>提交动作</b><span>调用 open、close、change angle、disable port 等接口。</span></div>
+        <div class="flow-step"><b>等待异步结果</b><span>设备动作结果通过 MQTT 或阻塞弹窗回推。</span></div>
+        <div class="flow-step"><b>更新 UI</b><span>合并到 <code>pilesList</code>，详情和地图自动重建。</span></div>
+      </div>
+      <table>
+        <tr><th>业务动作</th><th>Repository 方法</th><th>接口方向</th><th>验证点</th></tr>
+        <tr><td>拉设备列表</td><td><code>getPilesList(fieldCode)</code></td><td><code>/agri-irrigation/api/v3/outlet-pile</code></td><td>当前田块、缓存、请求序号、空态。</td></tr>
+        <tr><td>开阀 / 调角度</td><td><code>changePilePortAngleCheck</code>、<code>changePilePortAngle</code></td><td><code>/outlet-pile/switch/check</code>、<code>/outlet-pile/open</code></td><td>预检查、口号、百分比、冲突组。</td></tr>
+        <tr><td>关阀</td><td><code>closePilePreCheck</code>、<code>closePile</code></td><td><code>/outlet-pile/close/check</code>、close 动作接口</td><td>自动轮灌关联、失败引导、MQTT 回推。</td></tr>
+        <tr><td>水压趋势</td><td><code>getDeviceHPRecord</code></td><td>水压历史记录</td><td>时间范围、空态、图表坐标。</td></tr>
+        <tr><td>操作记录</td><td><code>getDeviceOperateRecord</code></td><td>分页操作日志</td><td>分页、时间分组、eventType 展示。</td></tr>
+      </table>
+      <div class="grid cols-3">
+        <div class="card">
+          <h3>开阀前检查</h3>
+          <p>先走 check 接口，确认是否和自动轮灌、轮灌组或设备忙碌状态冲突。失败不能直接提交动作接口。</p>
+        </div>
+        <div class="card">
+          <h3>关阀前检查</h3>
+          <p>关阀可能关联自动轮灌关闭引导，必要时要携带要关闭的自动组编码。</p>
+        </div>
+        <div class="card">
+          <h3>动作结果</h3>
+          <p>接口 Ok 只代表命令已提交；设备真实执行结果要等 MQTT 或操作记录，不要把接口成功当阀门已变化。</p>
+        </div>
+      </div>
+    </section>
+
+    <section class="panel">
+      <div class="section-head">
+        <div>
+          <h2>设备录入、新增和换主站</h2>
+          <p>新增/编辑设备涉及扫码、手动输入、打点器定位、地图选点、控制器类型、球阀类型和保存后刷新。</p>
+        </div>
+        <span class="badge violet">录入流程</span>
+      </div>
+      <div class="diagram">
+        <div class="diagram-title">新增或换主站流程</div>
+        <pre class="mermaid">
+flowchart LR
+  A[从工具栏或详情进入] --> B[选择新增 / 编辑 / 换主站]
+  B --> C[扫描或输入控制器 SN/PN]
+  C --> D[扫描或输入阀门 SN/PN]
+  D --> E[选择控制器类型和阀门类型]
+  E --> F{定位方式}
+  F -->|地图选点| G[取地图中心坐标]
+  F -->|打点器| H[要求打点器已连接且固定解]
+  G --> I[填写名称等表单]
+  H --> I
+  I --> J[addWaterPileDevice / replaceMaster / editDevice]
+  J --> K[返回出水桩页]
+  K --> L[刷新设备列表和地图]
+        </pre>
+      </div>
+      <div class="grid cols-3">
+        <div class="card">
+          <h3>低风险可改</h3>
+          <p>表单文案、空态、字段展示、扫码错误提示、按钮可用状态。</p>
+        </div>
+        <div class="card">
+          <h3>需要 mentor 确认</h3>
+          <p>SN/PN 校验规则、设备型号映射、默认口数量、定位方式逻辑。</p>
+        </div>
+        <div class="card">
+          <h3>高风险禁止单独改</h3>
+          <p>设备协议、固件升级、换主站接口参数、批量运维、MQTT 状态机。</p>
+        </div>
+      </div>
+    </section>
+
+    <section class="panel">
+      <div class="section-head">
+        <div>
+          <h2>轮灌组、自动轮灌和批量运维</h2>
+          <p>这部分是出水桩复杂度最高的业务。入职首月先能读懂和修显示/状态类问题，不要求单独重构主流程。</p>
+        </div>
+        <span class="badge red">高风险业务</span>
+      </div>
+      <div class="grid cols-3">
+        <div class="card">
+          <h3>轮灌组</h3>
+          <p>把一批“出水桩 + 指定出水口”组成一组，支持批量开关、详情、操作记录和一键调压。</p>
+          <ul>
+            <li><code>group_repository.dart</code></li>
+            <li><code>bottom_group_controller.dart</code></li>
+            <li><code>group_add_controller.dart</code></li>
+          </ul>
+        </div>
+        <div class="card">
+          <h3>自动轮灌</h3>
+          <p>按时间编排多个轮灌组，支持启停、编辑名称、编辑组时长和顺序关系。</p>
+          <ul>
+            <li><code>auto_repository.dart</code></li>
+            <li><code>bottom_auto_controller.dart</code></li>
+            <li><code>auto_add_controller.dart</code></li>
+          </ul>
+        </div>
+        <div class="card">
+          <h3>批量运维</h3>
+          <p>一键组网、批量刷新、批量升级会触发阻塞弹窗和异步状态轮询。</p>
+          <ul>
+            <li><code>field_repository.dart</code></li>
+            <li><code>dialog_refresh</code></li>
+            <li><code>dialog_upgrade</code></li>
+          </ul>
+        </div>
+      </div>
+      <div class="diagram">
+        <div class="diagram-title">异步任务闭环</div>
+        <pre class="mermaid">
+sequenceDiagram
+  participant U as 用户
+  participant W as WaterPileController
+  participant R as Repository
+  participant S as Server
+  participant M as MQTT / 轮询
+  participant D as Dialog
+
+  U->>W: 发起批量刷新/升级/组网
+  W->>R: 提交动作
+  R->>S: API
+  S-->>R: 接收成功
+  R-->>W: Ok
+  W->>D: 展示阻塞弹窗
+  loop 定时或事件
+    M-->>W: block popup / status event
+    W->>D: 更新进度和结果
+  end
+  W->>R: 必要时刷新列表
+  R-->>W: 最新设备状态
+        </pre>
+      </div>
+    </section>
+
+    <section class="panel">
+      <div class="section-head">
+        <div>
+          <h2>MQTT 事件和异步刷新</h2>
+          <p>出水桩不是纯接口页面。设备状态、批量刷新、调压、禁用口、关闭失败都会通过 MQTT 或轮询回到 Controller。</p>
+        </div>
+        <span class="badge cyan">Realtime</span>
+      </div>
+      <table>
+        <tr><th>事件</th><th>触发来源</th><th>Controller 处理</th><th>回归点</th></tr>
+        <tr><td><code>deviceStatus</code></td><td>单设备状态变化。</td><td>按 <code>fieldCode</code> 过滤；合并到 <code>pilesList</code>；主站在线状态变化时触发列表刷新。</td><td>列表、地图、详情是否同步；不同田块事件是否被过滤。</td></tr>
+        <tr><td><code>refreshAll</code></td><td>批量刷新设备状态完成或进行中。</td><td>按田块过滤后调度设备列表刷新。</td><td>是否防抖；刷新期间是否重复请求。</td></tr>
+        <tr><td><code>auto_pressure_start</code></td><td>自动调压开始。</td><td>调度设备列表刷新，地图气泡进入调压态。</td><td>调压中状态是否展示，是否影响开关阀入口。</td></tr>
+        <tr><td><code>auto_pressure_stop</code></td><td>自动调压结束。</td><td>按 <code>msgCode</code> 生成成功或警告弹窗，再刷新设备列表。</td><td>成功、失败、手动停止、设备水压异常等文案。</td></tr>
+        <tr><td><code>deviceDisablePort</code></td><td>禁用出水口结果。</td><td>刷新列表；失败时弹操作失败提示。</td><td>禁用口状态、失败提示、详情页是否同步。</td></tr>
+        <tr><td><code>deviceCloseFailed</code></td><td>设备关闭失败。</td><td>刷新设备列表；监听 id 和初始化页监听并存，不能共用。</td><td>关闭失败后列表、详情、操作记录是否一致。</td></tr>
+        <tr><td>阻塞轮询</td><td>每 10 秒检查田块阻塞事件。</td><td>更新 <code>fieldBlockPopup</code>。</td><td>批量组网、刷新、升级是否能恢复或结束。</td></tr>
+      </table>
+    </section>
+
+    <section class="panel">
+      <div class="section-head">
+        <div>
+          <h2>常见需求落点和回归清单</h2>
+          <p>接出水桩需求时，先按需求类型定位，不要只按页面名称找文件。</p>
+        </div>
+        <span class="badge green">Demand Checklist</span>
+      </div>
+      <table>
+        <tr><th>需求类型</th><th>优先查看</th><th>必须回归</th></tr>
+        <tr><td>设备列表字段或排序</td><td><code>WaterPileDevice</code>、<code>BottomDeviceView</code>、<code>getPilesList</code></td><td>空态、缓存、切田块、MQTT 后展示一致。</td></tr>
+        <tr><td>地图图标或气泡</td><td><code>layer_device</code>、<code>RightTopIcon</code>、<code>PileBatteryView</code>、<code>PileSignalView</code></td><td>缩放、选中态、阀门开关、离线、低电量、高低水压。</td></tr>
+        <tr><td>开关阀或调角度</td><td><code>port_angle_dialog</code>、<code>changePilePortAngleCheck</code>、<code>closePilePreCheck</code></td><td>预检查失败、自动组冲突、接口 Ok 后 MQTT 回推、操作记录。</td></tr>
+        <tr><td>新增/编辑/换主站</td><td><code>pile_info_enter</code>、<code>getControllerTypeList</code>、<code>getValveTypeList</code></td><td>扫码、手输、型号校验、定位方式、保存后刷新地图。</td></tr>
+        <tr><td>轮灌组</td><td><code>GroupRepository</code>、<code>bottom_group</code>、<code>group_add</code></td><td>组内口号、批量开关、调压、组详情、删除后刷新。</td></tr>
+        <tr><td>自动轮灌</td><td><code>AutoRepository</code>、<code>bottom_auto</code>、<code>auto_add</code>、<code>auto_edit</code></td><td>启停、组时长、顺序、异常码、与手动开关阀冲突。</td></tr>
+        <tr><td>批量刷新/升级/组网</td><td><code>fieldBlockPopup</code>、<code>dialog_refresh</code>、<code>dialog_upgrade</code>、<code>MapSiderController</code></td><td>阻塞弹窗、10 秒轮询、失败态、重复点击、退出页面清理。</td></tr>
+      </table>
+      <div class="note amber-note">
+        <b>首月接单边界：</b>优先接字段展示、列表/详情状态、异常提示、低风险入口和回归补充。涉及设备协议、主从组网、固件升级、批量运维状态机、调压算法和发布事故时必须升级负责人。
+      </div>
+    </section>
+
+    <section class="panel">
+      <div class="section-head">
+        <div>
+          <h2>出水桩需求开发 SOP</h2>
+          <p>做出水桩相关需求时，按这个顺序执行，避免漏掉实时刷新和回归路径。</p>
+        </div>
+        <span class="badge cyan">开发流程</span>
+      </div>
+      <table>
+        <tr><th>步骤</th><th>要做什么</th><th>必须输出</th></tr>
+        <tr><td>1. 定入口</td><td>确认页面入口、按钮、路由、当前面板类型、是否从地图或列表进入。</td><td>入口链路。</td></tr>
+        <tr><td>2. 查状态</td><td>确认会读写哪些 Rx 状态：田块、设备列表、选中设备、面板、阻塞弹窗。</td><td>状态影响表。</td></tr>
+        <tr><td>3. 查接口</td><td>确认 Repository 方法、请求参数、响应 model、Ok/Error 分支。</td><td>接口和异常分支。</td></tr>
+        <tr><td>4. 查刷新</td><td>确认数据来自接口、MQTT、页面返回、切田块还是定时轮询。</td><td>刷新来源说明。</td></tr>
+        <tr><td>5. 实现</td><td>保持最小改动，沿用现有 Controller、View、组件和文案风格。</td><td>代码和截图。</td></tr>
+        <tr><td>6. 验证</td><td>跑 <code>flutter analyze</code>；字段变更跑 build_runner；真机验证核心路径。</td><td>自测记录。</td></tr>
+        <tr><td>7. MR</td><td>写清影响范围、回归路径、未覆盖风险、是否影响发布。</td><td>可 review 的 MR 描述。</td></tr>
+      </table>
+    </section>
+
+    <p class="footer">出水桩详版流程图保留在 agri_server_app/docs 中；本页用于入职首月快速建立主业务心智模型。</p>
+  </div>
+  <script src="https://cdn.jsdelivr.net/npm/mermaid@10/dist/mermaid.min.js"></script>
+  <script src="assets/site.js"></script>
+</body>
+</html>

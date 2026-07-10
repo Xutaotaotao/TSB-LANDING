@@ -1,0 +1,387 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>agri_server_app 项目架构图</title>
+  <link rel="stylesheet" href="assets/styles.css?v=20260710b">
+</head>
+<body>
+  <div class="layout">
+    <header class="site-header">
+      <p class="eyebrow">Project Architecture</p>
+      <h1>agri_server_app 项目架构图与代码入口</h1>
+      <p class="lead">
+        <code>agri_server_app</code> 是 Flutter 3.38.0 项目，主工程采用 GetX 路由和状态管理，HTTP 层使用 Dio，业务数据通过 Repository + Result 封装，Android/iOS 通过 flavor/scheme 区分测试、预发、国内正式和海外包。
+      </p>
+    </header>
+
+    <nav class="top-nav">
+      <a href="index.html">学习地图</a>
+      <a href="architecture.html">项目架构</a>
+      <a href="water-pile.html">出水桩业务</a>
+      <a href="dotter.html">打点器业务</a>
+      <a href="release.html">发布上架</a>
+      <a href="resources.html">工具与链接</a>
+      <span class="spacer"></span>
+      <button type="button" data-print>打印 / PDF</button>
+    </nav>
+
+    <section class="panel">
+      <div class="section-head">
+        <div>
+          <h2>技术栈快照</h2>
+          <p>入职人员先按这些关键点建立项目全貌，再进入具体业务模块。</p>
+        </div>
+        <span class="badge blue">Flutter + GetX</span>
+      </div>
+      <div class="grid cols-4">
+        <div class="card">
+          <h3>基础框架</h3>
+          <p>Flutter 3.38.0、Dart SDK <code>&gt;=3.3.0 &lt;4.0.0</code>、GetX、ScreenUtil、EasyLoading。</p>
+        </div>
+        <div class="card">
+          <h3>网络与数据</h3>
+          <p>Dio、AppHttp、AppInterceptors、Repository、Result、json_serializable。</p>
+        </div>
+        <div class="card">
+          <h3>设备能力</h3>
+          <p>flutter_map、定位、蓝牙、NTRIP Socket、MQTT、前台服务、扫码、通知。</p>
+        </div>
+        <div class="card">
+          <h3>发布形态</h3>
+          <p>Android productFlavors：FarmMaster、FarmLink、FarmMasterOS、FarmLinkOS、FarmMasterPre、FarmMasterTest；iOS schemes：FarmMaster、FarmMasterOS、FarmMasterTest。</p>
+        </div>
+      </div>
+    </section>
+
+    <section class="panel">
+      <div class="section-head">
+        <div>
+          <h2>代码目录责任边界</h2>
+          <p>先按目录判断代码属于“页面、状态、接口、模型、平台能力、发布配置”哪一层，再决定改动范围。</p>
+        </div>
+        <span class="badge blue">Directory Map</span>
+      </div>
+      <div class="diagram">
+        <div class="diagram-title">目录职责图</div>
+        <pre class="mermaid">
+flowchart TB
+  Root[agri_server_app] --> Lib[lib]
+  Root --> Android[android<br/>flavors and manifests]
+  Root --> IOS[ios<br/>schemes and plist]
+  Root --> Scripts[scripts<br/>rename build artifacts]
+  Root --> Locale[locale<br/>translations]
+
+  Lib --> Main[main.dart<br/>启动入口]
+  Lib --> App[app]
+  App --> Modules[modules<br/>业务页面]
+  App --> CommonPages[common_pages<br/>复用采集页面]
+  App --> Controllers[controllers<br/>跨模块控制器]
+  App --> Repository[repository<br/>接口封装]
+  App --> Classes[classes<br/>数据模型]
+  App --> Http[http<br/>AppHttp and interceptors]
+  App --> Service[service<br/>全局服务]
+  App --> Routes[routes<br/>AppPages and Routes]
+        </pre>
+      </div>
+      <table>
+        <tr><th>目录</th><th>主要职责</th><th>改需求时怎么用</th></tr>
+        <tr><td><code>lib/app/modules</code></td><td>业务模块页面、Binding、Controller、Widget。</td><td>先从路由进入目标模块，再看 View 调哪个 Controller 方法。</td></tr>
+        <tr><td><code>lib/app/common_pages</code></td><td>跨模块复用页面，如 AB 线、曲线、地标添加、导航到点。</td><td>打点器和田块详情会复用这些页面，改动要查所有调用方。</td></tr>
+        <tr><td><code>lib/app/controllers</code></td><td>跨模块控制器，如蓝牙打点器、NTRIP Socket。</td><td>这里的改动影响多个页面，必须做真机和跨平台回归。</td></tr>
+        <tr><td><code>lib/app/repository</code></td><td>HTTP 接口封装，统一返回 <code>Result</code>。</td><td>接口字段、异常码、分页、参数变化优先在这里定位。</td></tr>
+        <tr><td><code>lib/app/classes</code></td><td>业务模型和 json_serializable 生成文件。</td><td>新增字段后同步模型、生成文件和空值处理。</td></tr>
+        <tr><td><code>android</code> / <code>ios</code></td><td>权限、签名、flavor/scheme、平台能力配置。</td><td>蓝牙、定位、前台服务、相机、发布包差异都要检查。</td></tr>
+      </table>
+    </section>
+
+    <section class="panel">
+      <div class="section-head">
+        <div>
+          <h2>整体架构图</h2>
+          <p>从启动入口到业务模块、数据层、平台层的主链路如下。</p>
+        </div>
+        <span class="badge teal">架构总览</span>
+      </div>
+      <div class="diagram">
+        <div class="diagram-title">应用分层</div>
+        <pre class="mermaid">
+flowchart TB
+  subgraph Entry[启动与全局配置]
+    M[lib/main.dart]
+    C[ConfigService<br/>flavor / baseApi / theme / appTitle]
+    A[GetMaterialApp<br/>AppPages.routes]
+  end
+
+  subgraph Modules[业务模块]
+    Home[home 首页 / 消息 / 视频 / 扫码]
+    Device[device 设备总入口]
+    Pile[pile 出水桩]
+    Dottor[dottor 打点器 / 田块 / 基站]
+    Dig[dig 易挖宝打点]
+    Machine[machine 农机 / 订单 / 支付]
+    School[school 学堂]
+    Mine[mine 我的 / 反馈 / 回收站]
+  end
+
+  subgraph Data[数据层]
+    Controller[GetX Controllers]
+    Repo[Repository interfaces<br/>HttpXxxRepository]
+    Http[AppHttp + Dio + AppInterceptors]
+    Model[classes/*.dart<br/>json_serializable]
+  end
+
+  subgraph Services[全局服务]
+    User[UserInfoService]
+    Mqtt[MqttService]
+    Location[LocationService]
+    Network[NetworkService]
+    Ntrip[NtripSocketController]
+    Dotter[DotterBlueToothController]
+  end
+
+  subgraph Platform[平台与发布]
+    Android[android/app/build.gradle<br/>productFlavors]
+    IOS[ios/Runner.xcodeproj<br/>schemes + Info.plist]
+    Scripts[scripts/rename_flutter_*.sh]
+  end
+
+  M --> C --> A --> Home
+  A --> Device
+  A --> School
+  A --> Mine
+  Device --> Pile
+  Device --> Dottor
+  Device --> Dig
+  Device --> Machine
+  Pile --> Controller
+  Dottor --> Controller
+  Dig --> Controller
+  Machine --> Controller
+  Controller --> Repo --> Http --> Model
+  Controller --> Services
+  A --> Platform
+        </pre>
+      </div>
+    </section>
+
+    <section class="panel">
+      <div class="section-head">
+        <div>
+          <h2>启动流程</h2>
+          <p>定位“环境、接口地址、主题、Sentry、首屏”等问题时，先看启动链路。</p>
+        </div>
+        <span class="badge green">main.dart</span>
+      </div>
+      <div class="flow">
+        <div class="flow-step"><b>WidgetsFlutterBinding</b><span>确保 Flutter 绑定初始化，设置蓝牙日志级别。</span></div>
+        <div class="flow-step"><b>ConfigService</b><span>读取 <code>APP_FLAVOR</code>，设置 appTitle、baseApi、品牌、MQTT、主题等。</span></div>
+        <div class="flow-step"><b>隐私判断</b><span>未同意隐私前不初始化 Sentry。</span></div>
+        <div class="flow-step"><b>系统配置</b><span>竖屏、状态栏、EasyLoading、前台任务通信端口。</span></div>
+        <div class="flow-step"><b>GetMaterialApp</b><span>注入路由、翻译、多语言、本地化、主题、首屏。</span></div>
+        <div class="flow-step"><b>Routes.INIT_PAGE</b><span>进入初始化页，根据登录态进入主业务。</span></div>
+      </div>
+      <div class="path-list">
+        <div class="path-item"><b>入口</b><span><a href="../agri_server_app/lib/main.dart">../agri_server_app/lib/main.dart</a></span></div>
+        <div class="path-item"><b>全局配置</b><span><a href="../agri_server_app/lib/app/service/config_service.dart">../agri_server_app/lib/app/service/config_service.dart</a>。注意：这里包含环境配置，不要把敏感值复制到文档或聊天里。</span></div>
+        <div class="path-item"><b>路由</b><span><a href="../agri_server_app/lib/app/routes/app_pages.dart">../agri_server_app/lib/app/routes/app_pages.dart</a>、<a href="../agri_server_app/lib/app/routes/app_routes.dart">app_routes.dart</a></span></div>
+      </div>
+      <table>
+        <tr><th>启动步骤</th><th>关键判断</th><th>常见问题</th></tr>
+        <tr><td>读取 <code>APP_FLAVOR</code></td><td>决定 appTitle、baseApi、包名、主题和渠道。</td><td>包打错环境时，先核对构建命令和 flavor。</td></tr>
+        <tr><td>隐私同意</td><td>未同意隐私前不初始化错误上报 SDK。</td><td>首启联网和隐私合规问题要先看这里。</td></tr>
+        <tr><td>全局 UI 配置</td><td>竖屏、状态栏、EasyLoading、ScreenUtil。</td><td>弹窗、底部弹窗、宽屏适配异常先看主题和约束。</td></tr>
+        <tr><td>GetMaterialApp</td><td>注入路由、多语言、本地化、路由观察者。</td><td>页面进不去或文案异常，先查路由和翻译资源。</td></tr>
+      </table>
+    </section>
+
+    <section class="panel">
+      <div class="section-head">
+        <div>
+          <h2>路由树和主业务入口</h2>
+          <p>需求定位先从路由树找入口。设备 Tab 下的出水桩和打点器是首月最重要的两条链路。</p>
+        </div>
+        <span class="badge green">Route Tree</span>
+      </div>
+      <div class="diagram">
+        <div class="diagram-title">设备模块路由关系</div>
+        <pre class="mermaid">
+flowchart TB
+  Init[INIT_PAGE] --> Home[Home]
+  Init --> Device[Device]
+  Init --> School[School]
+  Init --> Mine[Mine]
+
+  Device --> Pile[WaterPile]
+  Pile --> PileEnter[PileInfoEnter]
+  Pile --> PileDetail[DeviceManageDetail]
+  Pile --> GroupAdd[GroupAdd]
+  Pile --> AutoAdd[AutoAdd and AutoEdit]
+  Pile --> PileGuides[Troubleshoot and CloseValveGuide]
+
+  Device --> Dottor[Dottor]
+  Dottor --> BaseStation[BaseStationManage and Form]
+  Dottor --> FieldManage[FieldManage and FieldDetail]
+  Dottor --> MarkManage[MarkManage]
+  Dottor --> GuidelineManage[GuidelineManage]
+  Dottor --> BoundaryManage[BoundaryManage]
+
+  Device --> Dig[Dig and PointManage]
+  Device --> Machine[Machine and MachineMap]
+        </pre>
+      </div>
+      <table>
+        <tr><th>入口</th><th>Binding 作用</th><th>定位方式</th></tr>
+        <tr><td><code>GetPage</code></td><td>声明路由、页面、Binding 和子路由。</td><td>从 <code>Routes.Xxx</code> 反查 <code>AppPages.routes</code>。</td></tr>
+        <tr><td><code>Binding</code></td><td>注册 Controller 和依赖。</td><td>页面状态找不到时，先看 Binding 是否注入。</td></tr>
+        <tr><td><code>Get.arguments</code></td><td>跨页面传递 mode、field、device、id 等上下文。</td><td>新增页面参数时同步检查所有跳转入口。</td></tr>
+        <tr><td><code>Get.find</code></td><td>读取全局服务或已注册 Controller。</td><td>跨模块依赖改动要确认生命周期和释放时机。</td></tr>
+      </table>
+    </section>
+
+    <section class="panel">
+      <div class="section-head">
+        <div>
+          <h2>业务模块地图</h2>
+          <p>需求定位时先问：它在哪个 Tab、哪个路由、哪个 Controller、哪个 Repository。</p>
+        </div>
+        <span class="badge violet">模块边界</span>
+      </div>
+      <table>
+        <tr><th>模块</th><th>职责</th><th>学习优先级</th><th>关键路径</th></tr>
+        <tr><td>出水桩 pile</td><td>田块、设备、地图图层、详情、开关阀、组、自动轮灌、批量运维、MQTT。</td><td>最高</td><td><code>lib/app/modules/device/children/pile</code></td></tr>
+        <tr><td>打点器 dottor</td><td>智能打点器、田块管理、基站 NTRIP、地标、边界、导航线。</td><td>高</td><td><code>lib/app/modules/device/children/dottor</code></td></tr>
+        <tr><td>易挖宝 dig</td><td>打点列表、点新增、点分享。</td><td>中</td><td><code>lib/app/modules/device/children/dig</code></td></tr>
+        <tr><td>农机 machine</td><td>农机地图、参数、支付、订单。</td><td>中</td><td><code>lib/app/modules/device/children/machine</code></td></tr>
+        <tr><td>学堂 school</td><td>课程包、视频、安全测试、搜索。</td><td>低</td><td><code>lib/app/modules/school</code></td></tr>
+        <tr><td>我的 mine</td><td>个人中心、反馈、订单、回收站。</td><td>低</td><td><code>lib/app/modules/mine</code></td></tr>
+      </table>
+    </section>
+
+    <section class="panel">
+      <div class="section-head">
+        <div>
+          <h2>全局服务和平台能力</h2>
+          <p>这些服务不是普通页面状态，影响登录态、设备通信、定位、网络恢复和消息推送，改动前要确认生命周期。</p>
+        </div>
+        <span class="badge red">Global Services</span>
+      </div>
+      <table>
+        <tr><th>服务或控制器</th><th>职责</th><th>高风险点</th></tr>
+        <tr><td><code>ConfigService</code></td><td>根据 flavor 设置标题、接口、主题、品牌和渠道信息。</td><td>不要把敏感配置复制到文档；改 flavor 会影响打包和发布。</td></tr>
+        <tr><td><code>UserInfoService</code></td><td>登录用户、组织、权限、用户信息。</td><td>自建/受邀田块、接口 cookie、Sentry 用户上下文会依赖它。</td></tr>
+        <tr><td><code>MqttService</code></td><td>设备事件、出水桩刷新、自动调压、关闭失败等异步消息。</td><td>监听 id 要唯一；页面关闭时要清理，避免重复监听。</td></tr>
+        <tr><td><code>DotterBlueToothController</code></td><td>打点器扫描、classic/BLE 连接、NMEA 解析、固件升级。</td><td>必须真机验证，iOS/Android 权限和蓝牙通道不同。</td></tr>
+        <tr><td><code>NtripSocketController</code></td><td>NTRIP Socket 连接、GGA 上行、RTCM 下行转发。</td><td>账号、基站、网络和打点器写回都会影响固定解。</td></tr>
+        <tr><td><code>LocationService</code></td><td>手机定位和地图定位。</td><td>定位权限、地图选点和打点器坐标不能混淆。</td></tr>
+        <tr><td><code>NetworkService</code></td><td>网络状态监听。</td><td>网络恢复时只刷新数据，避免重跑初始化导致重复注册。</td></tr>
+      </table>
+    </section>
+
+    <section class="panel">
+      <div class="section-head">
+        <div>
+          <h2>数据流和错误处理</h2>
+          <p>新增接口字段、修改页面展示、排查状态不刷新，都要按这个链路检查。</p>
+        </div>
+        <span class="badge cyan">Repository + Result</span>
+      </div>
+      <div class="diagram">
+        <div class="diagram-title">需求数据流</div>
+        <pre class="mermaid">
+sequenceDiagram
+  participant U as 用户操作
+  participant V as View and Obx
+  participant C as Controller
+  participant R as Repository
+  participant H as AppHttp and Dio
+  participant S as Server API
+  participant M as Model and Rx State
+  participant Q as MQTT Async Event
+
+  U->>V: 点击按钮 切换田块 打开详情
+  V->>C: 调用 Controller 方法
+  C->>R: 返回 Result 的异步请求
+  R->>H: AppHttp get/post/put/delete
+  H->>S: 带 Cookie、Language、version、device-model
+  S-->>H: JSON
+  H-->>R: response.data 或 AppHttpException
+  R-->>C: Ok 或 Error
+  C->>M: 写入 Rx 状态
+  M-->>V: Obx 重建 UI
+  Q-->>C: 设备状态 刷新 阻塞事件
+  C->>M: 合并状态并刷新 UI
+        </pre>
+      </div>
+      <div class="grid cols-3">
+        <div class="card">
+          <h3>Repository 规则</h3>
+          <p>接口封装在 <code>lib/app/repository</code>，方法返回 <code>Future&lt;Result&lt;T&gt;&gt;</code>，Controller 用 <code>switch</code> 处理 Ok/Error。</p>
+        </div>
+        <div class="card">
+          <h3>拦截器规则</h3>
+          <p><code>AppInterceptors</code> 统一加登录 cookie、语言、版本和设备型号，网络断开或 401 在拦截器层处理。</p>
+        </div>
+        <div class="card">
+          <h3>模型规则</h3>
+          <p>新增或修改 json_serializable 字段后运行 <code>flutter pub run build_runner build --delete-conflicting-outputs</code>。</p>
+        </div>
+      </div>
+      <table>
+        <tr><th>层级</th><th>约定</th><th>常见错误</th></tr>
+        <tr><td>View</td><td>负责展示和触发 Controller 方法，复杂状态不要直接写在 Widget 里。</td><td>在 View 内临时存业务状态，导致返回或 MQTT 后不同步。</td></tr>
+        <tr><td>Controller</td><td>维护 Rx 状态、处理页面生命周期、组合多个 Repository。</td><td>忘记取消定时器、监听或请求，导致重复刷新。</td></tr>
+        <tr><td>Repository</td><td>只做接口请求、参数、响应解析和 Result 封装。</td><td>把 UI 文案、弹窗、导航逻辑写进 Repository。</td></tr>
+        <tr><td>Model</td><td>字段类型、空值、json_serializable 映射。</td><td>接口新增字段后只改 UI，不改模型和生成文件。</td></tr>
+        <tr><td>Service</td><td>跨页面共享能力和长生命周期状态。</td><td>在页面关闭时误销毁全局服务，或重复注册全局监听。</td></tr>
+      </table>
+    </section>
+
+    <section class="panel">
+      <div class="section-head">
+        <div>
+          <h2>需求定位方法</h2>
+          <p>拿到需求后按固定顺序拆，不要直接全文搜索一个文案就开始改。</p>
+        </div>
+        <span class="badge cyan">Work Method</span>
+      </div>
+      <div class="flow">
+        <div class="flow-step"><b>1. 定入口</b><span>在哪个 Tab、哪个路由、哪个页面、哪个按钮触发。</span></div>
+        <div class="flow-step"><b>2. 定状态</b><span>读写哪些 Rx、是否跨页面共享、是否有缓存。</span></div>
+        <div class="flow-step"><b>3. 定接口</b><span>对应 Repository、请求参数、响应模型、错误分支。</span></div>
+        <div class="flow-step"><b>4. 定异步</b><span>是否涉及 MQTT、蓝牙、NTRIP、定时器、网络恢复。</span></div>
+        <div class="flow-step"><b>5. 定平台</b><span>是否影响 Android/iOS、权限、flavor、发布包。</span></div>
+        <div class="flow-step"><b>6. 定回归</b><span>列出页面、接口、异常、发布和真机验证点。</span></div>
+      </div>
+      <div class="note amber-note">
+        <b>判断风险：</b>只改字段展示通常低风险；涉及 Controller 状态、Repository 参数、MQTT/蓝牙/NTRIP、平台权限和发布配置时属于高风险，需要更完整的回归和负责人确认。
+      </div>
+    </section>
+
+    <section class="panel">
+      <div class="section-head">
+        <div>
+          <h2>关键文件速查</h2>
+          <p>这些文件是入职人员最先需要能打开、解释和修改的入口。</p>
+        </div>
+        <span class="badge amber">代码索引</span>
+      </div>
+      <div class="path-list">
+        <div class="path-item"><b>项目说明</b><span><a href="../agri_server_app/README.md">../agri_server_app/README.md</a>、<a href="../agri_server_app/pubspec.yaml">pubspec.yaml</a></span></div>
+        <div class="path-item"><b>启动和路由</b><span><code>lib/main.dart</code>、<code>lib/app/routes/app_pages.dart</code>、<code>lib/app/routes/app_routes.dart</code></span></div>
+        <div class="path-item"><b>HTTP 和 Result</b><span><code>lib/app/http/app_http.dart</code>、<code>lib/app/http/app_interceptor.dart</code>、<code>lib/app/repository/result.dart</code></span></div>
+        <div class="path-item"><b>模型</b><span><code>lib/app/classes/*.dart</code>，出水桩优先看 <code>lib/app/classes/water_pile.dart</code>。</span></div>
+        <div class="path-item"><b>出水桩</b><span><code>lib/app/modules/device/children/pile</code>、<code>piles_repository.dart</code>、<code>group_repository.dart</code>、<code>auto_repository.dart</code>、<code>field_repository.dart</code>。</span></div>
+        <div class="path-item"><b>打点器</b><span><code>lib/app/controllers/dotter_bluetooth_controller.dart</code>、<code>lib/app/controllers/ntrip_socket_controller.dart</code>、<code>lib/app/modules/device/children/dottor</code>。</span></div>
+        <div class="path-item"><b>发布配置</b><span><code>android/app/build.gradle</code>、<code>android/app/src/*/AndroidManifest.xml</code>、<code>ios/Runner.xcodeproj/xcshareddata/xcschemes</code>、<code>ios/Runner/Info.plist</code>。</span></div>
+        <div class="path-item"><b>打包脚本</b><span><code>scripts/rename_flutter_apk.sh</code>、<code>scripts/rename_flutter_aab.sh</code>、<code>scripts/rename_flutter_ipa.sh</code>。</span></div>
+      </div>
+    </section>
+
+    <p class="footer">架构页只记录可公开的结构信息；不要把签名密码、证书、应用市场账号、API key 或 secret 复制到手册。</p>
+  </div>
+  <script src="https://cdn.jsdelivr.net/npm/mermaid@10/dist/mermaid.min.js"></script>
+  <script src="assets/site.js"></script>
+</body>
+</html>

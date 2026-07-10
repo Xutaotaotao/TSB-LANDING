@@ -1,0 +1,207 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>打包发布与应用商店上架流程</title>
+  <link rel="stylesheet" href="assets/styles.css?v=20260710b">
+</head>
+<body>
+  <div class="layout">
+    <header class="site-header">
+      <p class="eyebrow">Priority 3 · Release</p>
+      <h1>APP 打包、发布、上线与应用商店上架流程</h1>
+      <p class="lead">
+        入职首月需要能完整讲清发布流程，并能在指导下执行测试包或预发包。正式生产发布、证书、签名、应用市场账号和敏感配置必须由负责人确认后执行。
+      </p>
+    </header>
+
+    <nav class="top-nav">
+      <a href="index.html">学习地图</a>
+      <a href="architecture.html">项目架构</a>
+      <a href="water-pile.html">出水桩业务</a>
+      <a href="dotter.html">打点器业务</a>
+      <a href="release.html">发布上架</a>
+      <a href="resources.html">工具与链接</a>
+      <span class="spacer"></span>
+      <button type="button" data-print>打印 / PDF</button>
+    </nav>
+
+    <section class="panel">
+      <div class="section-head">
+        <div>
+          <h2>发布红线</h2>
+          <p>发布相关文档只写流程，不写密钥。任何证书、签名、账号、密码、API key、secret 都不能写入文档、聊天、MR 或提交记录。</p>
+        </div>
+        <span class="badge red">敏感信息禁止外泄</span>
+      </div>
+      <div class="note red-note">
+        <b>必须升级负责人：</b>生产包、线上回滚、证书过期、签名失败、App Store Connect / Google Play / 国内应用市场账号权限、微信/支付/隐私合规、协议或原生能力调整。
+      </div>
+    </section>
+
+    <section class="panel">
+      <div class="section-head">
+        <div>
+          <h2>项目 flavor 和产物</h2>
+          <p>目标 flavor 决定应用名称、接口环境、品牌、图标、签名配置、应用商店渠道和是否包含国内能力。</p>
+        </div>
+        <span class="badge blue">Flavor</span>
+      </div>
+      <table>
+        <tr><th>Flavor</th><th>用途</th><th>常见产物</th><th>注意点</th></tr>
+        <tr><td><code>FarmMasterTest</code></td><td>华测农服测试环境。</td><td>APK / IPA</td><td>用于测试验证，不要当正式包上架。</td></tr>
+        <tr><td><code>FarmMasterPre</code></td><td>华测农服预发环境。</td><td>APK</td><td>发布前回归环境。</td></tr>
+        <tr><td><code>FarmMaster</code></td><td>华测农服国内正式。</td><td>APK / IPA</td><td>国内能力和微信相关依赖保留。</td></tr>
+        <tr><td><code>FarmLink</code></td><td>者远农服国内正式。</td><td>APK</td><td>国内渠道包。</td></tr>
+        <tr><td><code>FarmMasterOS</code></td><td>FarmMaster 海外。</td><td>AAB / IPA</td><td>Google Play 相关包，移除国内自更新、微信等能力。</td></tr>
+        <tr><td><code>FarmLinkOS</code></td><td>FarmLink 海外。</td><td>AAB</td><td>海外渠道包，按海外合规要求检查权限。</td></tr>
+      </table>
+      <div class="path-list">
+        <div class="path-item"><b>Android flavor</b><span><code>android/app/build.gradle</code> 的 <code>productFlavors</code>、<code>sourceSets</code>、dependencies。</span></div>
+        <div class="path-item"><b>海外 Manifest</b><span><code>android/app/src/FarmMasterOS/AndroidManifest.xml</code>、<code>FarmLinkOS/AndroidManifest.xml</code> 会移除国内安装和微信相关能力。</span></div>
+        <div class="path-item"><b>iOS scheme</b><span><code>ios/Runner.xcodeproj/xcshareddata/xcschemes/FarmMaster.xcscheme</code>、<code>FarmMasterOS.xcscheme</code>、<code>FarmMasterTest.xcscheme</code>。</span></div>
+      </div>
+    </section>
+
+    <section class="panel">
+      <div class="section-head">
+        <div>
+          <h2>发布总流程</h2>
+          <p>无论发哪个渠道，都先按这个总流程走。不要跳过测试签收和版本号检查。</p>
+        </div>
+        <span class="badge green">Release SOP</span>
+      </div>
+      <div class="flow">
+        <div class="flow-step"><b>冻结范围</b><span>确认发布分支、需求列表、合并状态、后端依赖、配置依赖。</span></div>
+        <div class="flow-step"><b>升级版本号</b><span><code>pubspec.yaml</code> 的 <code>version: x.y.z+build</code> 必须递增。</span></div>
+        <div class="flow-step"><b>运行检查</b><span>依赖、模型生成、静态检查、核心回归、真机验证。</span></div>
+        <div class="flow-step"><b>构建产物</b><span>按渠道选择 APK、AAB 或 IPA，并执行重命名脚本。</span></div>
+        <div class="flow-step"><b>测试签收</b><span>登录、设备、地图、出水桩、打点器、发布目标功能。</span></div>
+        <div class="flow-step"><b>上架观察</b><span>提交审核、灰度、线上日志、Sentry、商店反馈、回滚预案。</span></div>
+      </div>
+    </section>
+
+    <section class="panel">
+      <div class="section-head">
+        <div>
+          <h2>发布前检查清单</h2>
+          <p>每次打包前都要确认这些项；没跑的检查必须写明原因。</p>
+        </div>
+        <span class="badge amber">Checklist</span>
+      </div>
+      <table>
+        <tr><th>检查项</th><th>命令 / 文件</th><th>通过标准</th></tr>
+        <tr><td>依赖安装</td><td><code>flutter pub get</code></td><td>无依赖解析错误。</td></tr>
+        <tr><td>模型生成</td><td><code>flutter pub run build_runner build --delete-conflicting-outputs</code></td><td>有 model 字段变更时必须运行。</td></tr>
+        <tr><td>静态检查</td><td><code>flutter analyze</code></td><td>无新增阻塞问题；历史问题需在发布说明标注。</td></tr>
+        <tr><td>版本号</td><td><code>pubspec.yaml</code></td><td>versionName 和 buildNumber 都大于已发布版本。</td></tr>
+        <tr><td>flavor</td><td><code>--flavor</code> + <code>--dart-define=APP_FLAVOR=...</code></td><td>构建目标和环境一致。</td></tr>
+        <tr><td>隐私与权限</td><td>AndroidManifest、Info.plist、商店隐私表单。</td><td>权限用途、隐私说明和实际功能一致。</td></tr>
+        <tr><td>发布说明</td><td>需求单 / MR / Release note。</td><td>新增、修复、影响范围、已知风险、回滚策略齐全。</td></tr>
+      </table>
+    </section>
+
+    <section class="panel">
+      <div class="section-head">
+        <div>
+          <h2>Android 打包：APK 与 AAB</h2>
+          <p>国内渠道通常使用 APK；Google Play 使用 AAB。不要把测试 flavor 当正式包上传。</p>
+        </div>
+        <span class="badge teal">Android</span>
+      </div>
+      <div class="grid cols-2">
+        <div class="card">
+          <h3>测试 / 预发 APK</h3>
+          <ol>
+            <li>确认目标 flavor，例如 <code>FarmMasterTest</code> 或 <code>FarmMasterPre</code>。</li>
+            <li>构建：<br><code>flutter build apk --release --flavor FarmMasterTest --dart-define=APP_FLAVOR=FarmMasterTest</code></li>
+            <li>重命名：<br><code>scripts/rename_flutter_apk.sh FarmMasterTest</code></li>
+            <li>产物目录：<br><code>build/app/outputs/flutter-apk/</code></li>
+          </ol>
+        </div>
+        <div class="card">
+          <h3>Google Play / 海外 AAB</h3>
+          <ol>
+            <li>确认海外 flavor，例如 <code>FarmMasterOS</code> 或 <code>FarmLinkOS</code>。</li>
+            <li>构建：<br><code>flutter build appbundle --release --flavor FarmMasterOS --dart-define=APP_FLAVOR=FarmMasterOS</code></li>
+            <li>重命名：<br><code>scripts/rename_flutter_aab.sh FarmMasterOS</code></li>
+            <li>产物目录：<br><code>build/app/outputs/bundle/</code></li>
+          </ol>
+        </div>
+      </div>
+      <div class="note">
+        <b>海外包注意：</b>Google Play 对权限、隐私、后台服务、APK 安装权限和第三方 SDK 更严格。当前 OS flavor 的 Manifest 已移除部分国内能力，发布前仍需按 Play Console 政策逐项确认。
+      </div>
+    </section>
+
+    <section class="panel">
+      <div class="section-head">
+        <div>
+          <h2>iOS 打包：IPA、TestFlight 和 App Store</h2>
+          <p>iOS 正式包依赖 Apple 开发者账号、证书、描述文件、Bundle ID 和 App Store Connect 权限。</p>
+        </div>
+        <span class="badge violet">iOS</span>
+      </div>
+      <table>
+        <tr><th>步骤</th><th>命令 / 操作</th><th>注意点</th></tr>
+        <tr><td>安装依赖</td><td><code>flutter pub get</code>；必要时 <code>cd ios &amp;&amp; pod install</code></td><td>Xcode 构建失败先检查 Generated.xcconfig 和 Pod。</td></tr>
+        <tr><td>构建 IPA</td><td><code>flutter build ipa --release --flavor FarmMaster --dart-define=APP_FLAVOR=FarmMaster</code></td><td>正式包必须确认签名、证书、描述文件和团队账号。</td></tr>
+        <tr><td>重命名 IPA</td><td><code>scripts/rename_flutter_ipa.sh FarmMaster</code></td><td>产物位于 <code>build/ios/ipa/</code>。</td></tr>
+        <tr><td>上传 TestFlight</td><td>Xcode Organizer、Transporter 或 App Store Connect 流程。</td><td>build number 不能复用；等待 Apple 处理完成。</td></tr>
+        <tr><td>提交审核</td><td>填写版本信息、隐私、出口合规、截图、审核说明。</td><td>出水桩、定位、蓝牙、后台服务等功能说明要真实一致。</td></tr>
+      </table>
+      <div class="path-list">
+        <div class="path-item"><b>iOS 调试资料</b><span><a href="../agri_server_app/XCODE_FLUTTER_SYNC.md">../agri_server_app/XCODE_FLUTTER_SYNC.md</a></span></div>
+        <div class="path-item"><b>iOS 权限说明</b><span><code>ios/Runner/Info.plist</code>：定位、蓝牙、相机、相册、ATS。</span></div>
+      </div>
+    </section>
+
+    <section class="panel">
+      <div class="section-head">
+        <div>
+          <h2>应用商店上架官方手册</h2>
+          <p>下面链接用于学习官方流程。具体账号、资质、证书和渠道权限以团队负责人安排为准。</p>
+        </div>
+        <span class="badge cyan">官方链接</span>
+      </div>
+      <table>
+        <tr><th>渠道</th><th>官方手册 / 文档入口</th><th>重点关注</th></tr>
+        <tr><td>Apple App Store</td><td><a href="https://developer.apple.com/help/app-store-connect/manage-submissions-to-app-review/submit-an-app/" target="_blank" rel="noreferrer">Submit an app for review</a>；<a href="https://developer.apple.com/help/app-store-connect/test-a-beta-version/testflight-overview/" target="_blank" rel="noreferrer">TestFlight overview</a>；<a href="https://developer.apple.com/app-store/review/guidelines/" target="_blank" rel="noreferrer">App Review Guidelines</a></td><td>版本号、截图、隐私、权限说明、审核备注、TestFlight。</td></tr>
+        <tr><td>Google Play</td><td><a href="https://developer.android.com/studio/publish" target="_blank" rel="noreferrer">Prepare and roll out a release</a>；<a href="https://support.google.com/googleplay/android-developer/answer/9859152" target="_blank" rel="noreferrer">Create and set up your app</a>；<a href="https://support.google.com/googleplay/android-developer/answer/9859348" target="_blank" rel="noreferrer">Prepare your app for review</a></td><td>AAB、权限、Data safety、测试轨道、生产版本。</td></tr>
+        <tr><td>华为 AppGallery</td><td><a href="https://developer.huawei.com/consumer/cn/doc/app/agc-help-releaseapkrpk-0000001106463276" target="_blank" rel="noreferrer">AppGallery Connect 发布应用</a>；<a href="https://developer.huawei.com/consumer/cn/appgallery/" target="_blank" rel="noreferrer">华为应用市场服务入口</a></td><td>资质、包名、签名、隐私合规、审核资料。</td></tr>
+        <tr><td>小米应用商店</td><td><a href="https://dev.mi.com/distribute/doc" target="_blank" rel="noreferrer">小米开放平台文档中心</a>；<a href="https://dev.mi.com" target="_blank" rel="noreferrer">小米开放平台</a></td><td>应用创建、APK 上传、隐私权限、资质材料。</td></tr>
+        <tr><td>OPPO 软件商店</td><td><a href="https://open.oppomobile.com/new/developmentDoc" target="_blank" rel="noreferrer">OPPO 开放平台文档中心</a>；<a href="https://open.oppomobile.com" target="_blank" rel="noreferrer">OPPO 开放平台</a></td><td>包体、隐私、权限、兼容性和审核反馈。</td></tr>
+        <tr><td>vivo 应用商店</td><td><a href="https://dev.vivo.com.cn/documentCenter" target="_blank" rel="noreferrer">vivo 开放平台文档中心</a>；<a href="https://dev.vivo.com.cn" target="_blank" rel="noreferrer">vivo 开放平台</a></td><td>应用资料、审核规范、隐私合规、机型兼容。</td></tr>
+        <tr><td>腾讯应用宝</td><td><a href="https://wiki.open.qq.com/wiki/%E5%BA%94%E7%94%A8%E5%AE%9D" target="_blank" rel="noreferrer">腾讯开放平台应用宝文档</a>；<a href="https://app.open.qq.com" target="_blank" rel="noreferrer">应用宝开放平台</a></td><td>应用创建、包上传、加固、隐私和审核反馈。</td></tr>
+        <tr><td>荣耀应用市场</td><td><a href="https://developer.honor.com/cn/doc" target="_blank" rel="noreferrer">荣耀开发者服务平台文档中心</a>；<a href="https://developer.honor.com/cn/appStore" target="_blank" rel="noreferrer">荣耀应用市场服务</a></td><td>应用发布、权限合规、兼容测试。</td></tr>
+        <tr><td>360 / 魅族等</td><td><a href="https://dev.360.cn/wiki/" target="_blank" rel="noreferrer">360 开放平台文档</a>；<a href="https://open.flyme.cn" target="_blank" rel="noreferrer">魅族开放平台</a></td><td>按渠道要求补齐资质、截图、隐私政策、审核说明。</td></tr>
+      </table>
+      <div class="note amber-note">
+        <b>维护说明：</b>国内应用商店文档 URL 可能调整。实际上架前以各平台开发者后台最新提示为准，必要时让负责人登录账号确认。
+      </div>
+    </section>
+
+    <section class="panel">
+      <div class="section-head">
+        <div>
+          <h2>发布后观察和回滚</h2>
+          <p>发布不是上传结束。上线后至少观察核心路径和异常反馈。</p>
+        </div>
+        <span class="badge green">上线观察</span>
+      </div>
+      <table>
+        <tr><th>观察项</th><th>重点看什么</th><th>异常处理</th></tr>
+        <tr><td>登录和接口</td><td>401、baseApi、设备列表、田块列表、出水桩状态。</td><td>区分客户端 flavor 错误和服务端发布问题。</td></tr>
+        <tr><td>MQTT</td><td>出水桩设备状态、阻塞弹窗、自动调压事件。</td><td>先看 topic、fieldCode、连接状态和过滤逻辑。</td></tr>
+        <tr><td>硬件能力</td><td>蓝牙、NTRIP、定位、扫码、前台服务、通知。</td><td>真机复现；平台权限问题及时升级。</td></tr>
+        <tr><td>商店反馈</td><td>审核拒绝、权限声明、隐私政策、兼容性。</td><td>按平台反馈修改资料或代码，避免盲目重传。</td></tr>
+        <tr><td>回滚</td><td>灰度暂停、下架、重新发包、配置降级。</td><td>正式回滚必须由负责人决策。</td></tr>
+      </table>
+    </section>
+
+    <p class="footer">发布页只做流程手册；账号、证书、签名和敏感配置由项目负责人管理。</p>
+  </div>
+  <script src="assets/site.js"></script>
+</body>
+</html>
